@@ -169,6 +169,16 @@ async function mixTwoBuffers(bufferA, bufferB, sr) {
   const len = Math.max(bufferA.length, bufferB.length);
   const offlineCtx = new OfflineAudioContext(2, len, sr);
   function connectSource(buf) {
+    // A same-rate stereo AudioBuffer is played as is: copying it would add a
+    // full-song copy per input (the main cause of export running out of
+    // memory on iPhone). The copy only remains for mono or other-rate inputs.
+    // resampleIfNeeded already passes buffers to an OfflineAudioContext the
+    // same way, and the samples read are identical either way.
+    if (buf.numberOfChannels === 2 && buf.sampleRate === sr) {
+      const direct = offlineCtx.createBufferSource();
+      direct.buffer = buf; direct.connect(safety); direct.start();
+      return;
+    }
     const stereoBuf = offlineCtx.createBuffer(2, buf.length, sr);
     if (buf.numberOfChannels === 1) {
       stereoBuf.copyToChannel(buf.getChannelData(0), 0);

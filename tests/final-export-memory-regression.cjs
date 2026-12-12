@@ -31,4 +31,21 @@ for (const mode of ['normal', 'youtube']) {
   assert.ok(upsample.encodingPeak > upsample.sourceBytes * 2 + upsample.wavBytes);
 }
 
-console.log('Final export memory regression PASS (iOS limits, normal/YouTube, long audio, upsampling)');
+// Normal export from the kept song: no second build and no full-length copy,
+// so 5-minute songs fit on iPhone at the usual settings, while 7 minutes
+// at 44.1 kHz / 24-bit is still refused.
+const limit = context.getWavExportMemoryLimit();
+for (const [targetSr, bitDepth] of [[44100, 16], [44100, 24], [48000, 16], [48000, 24]]) {
+  const reuse = context.estimateFinalExportPeakMemory(buffer(300), bitDepth, targetSr, 'normal', { reuseSong: true });
+  assert.ok(reuse.peakBytes < limit, `5-minute reuse export ${targetSr}/${bitDepth} should fit (${reuse.peakBytes})`);
+  assert.equal(reuse.peakBytes, Math.ceil((reuse.sourceBytes + reuse.wavBytes) * 1.2));
+  context.validateFinalExportMemory(buffer(300), bitDepth, targetSr, 'normal', { reuseSong: true });
+}
+assert.throws(() => context.validateFinalExportMemory(buffer(420), 24, 44100, 'normal', { reuseSong: true }),
+  error => error.code === 'VM_FINAL_EXPORT_MEMORY_LIMIT');
+// Without reuse (YouTube, reference correction, changed song) the full-build
+// estimate is unchanged.
+assert.throws(() => context.validateFinalExportMemory(buffer(300), 24, 44100, 'normal'),
+  error => error.code === 'VM_FINAL_EXPORT_MEMORY_LIMIT');
+
+console.log('Final export memory regression PASS (iOS limits, normal/YouTube, long audio, upsampling, kept-song reuse)');
