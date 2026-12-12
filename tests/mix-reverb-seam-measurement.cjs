@@ -58,27 +58,27 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       mathSeed = s >>> 0;
       Math.random = () => { mathSeed = (mathSeed * 1664525 + 1013904223) >>> 0; return mathSeed / 4294967296; };
     };
-    async function render(a, b, impulseSeed) {
+    async function render(a, b, impulseSeed, useChain = chain) {
       seedRandom(impulseSeed);
-      try { return await renderChain(L.subarray(a, b), R.subarray(a, b), sr, chain); }
+      try { return await renderChain(L.subarray(a, b), R.subarray(a, b), sr, useChain); }
       finally { Math.random = realRandom; }
     }
     function compare(x, y, len) {
-      let diffCount = 0, maxDiff = 0, q16 = 0, q24 = 0;
+      let diffCount = 0, maxDiff = 0, maxAt = -1, q16 = 0, q24 = 0;
       for (let ch = 0; ch < 2; ch++) {
         const a = x[ch], b = y[ch];
         for (let i = 0; i < len; i++) {
           if (a[i] !== b[i]) {
             diffCount++;
             const d = Math.abs(a[i] - b[i]);
-            if (d > maxDiff) maxDiff = d;
+            if (d > maxDiff) { maxDiff = d; maxAt = i; }
             const ca = Math.max(-1, Math.min(1, a[i])), cb = Math.max(-1, Math.min(1, b[i]));
             if (Math.round(ca * 32767) !== Math.round(cb * 32767)) q16++;
             if (Math.round(ca * 8388607) !== Math.round(cb * 8388607)) q24++;
           }
         }
       }
-      return { diffSamples: diffCount, maxDiffDb: maxDiff > 0 ? +(20 * Math.log10(maxDiff)).toFixed(1) : null, changed16bit: q16, changed24bit: q24 };
+      return { diffSamples: diffCount, maxDiffDb: maxDiff > 0 ? +(20 * Math.log10(maxDiff)).toFixed(1) : null, maxDiffAtSec: maxAt >= 0 ? +(maxAt / sr).toFixed(3) : null, changed16bit: q16, changed24bit: q24 };
     }
 
     const wholeBuf = await render(0, n, 777);
@@ -103,6 +103,22 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       }
       rows.push({ case: `segments of 10 s, run-up ${runUpSec} s`, ...compare(whole, out, total) });
     }
+    // One step at a time, 6 s run-up, to see which step does not settle.
+    async function segmented(useChain, runUpSec) {
+      const runUp = quantum * Math.round(runUpSec * sr / quantum);
+      const ref = await render(0, n, 777, useChain);
+      const len = ref.length;
+      const out = [new Float32Array(len), new Float32Array(len)];
+      for (let s = 0; s < n; s += segLen) {
+        const e = Math.min(n, s + segLen);
+        const a = Math.max(0, s - runUp);
+        const part = await render(a, e, 777, useChain);
+        const keepEnd = e === n ? len : e;
+        for (let ch = 0; ch < 2; ch++) out[ch].set(part.getChannelData(ch).subarray(s - a, keepEnd - a), s);
+      }
+      return compare([ref.getChannelData(0), ref.getChannelData(1)], out, len);
+    }
+    for (const step of chain) rows.push({ case: `only ${step.name}, run-up 6 s`, ...(await segmented([step], 6)) });
     let peak = 0;
     for (const d of whole) for (const x of d) peak = Math.max(peak, Math.abs(x));
     return { totalSamples: total * 2, peakDb: +(20 * Math.log10(peak)).toFixed(2), roomImpulseSec: +(1.8 * 3 * 1.06 + 0.034).toFixed(2), rows };
