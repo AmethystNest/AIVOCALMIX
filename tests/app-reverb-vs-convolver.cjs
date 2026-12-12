@@ -81,7 +81,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         const impulse = [irBuf.getChannelData(0).slice(), irBuf.getChannelData(1).slice()];
         const ref = await browserConvolve(L, R, sr, impulse);
         const prepared = vmPrepareAppImpulse(impulse, sr);
-        const [mine] = vmAppConvolveStereo(L, R, [prepared]);
+        const [mine] = await vmAppConvolveStereo(L, R, [prepared]);
         let best = null;
         const offsets = [];
         for (let o = -256; o < -16; o += 32) offsets.push(o);
@@ -132,7 +132,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       const plate = await buildReverbImpulse(ctx, 3.6, 30, 2, 'plate');
       const imps = [room, plate].map((b) => vmPrepareAppImpulse([b.getChannelData(0), b.getChannelData(1)], sr));
       const t0 = performance.now();
-      const both = vmAppConvolveStereo(L, R, imps);
+      const both = await vmAppConvolveStereo(L, R, imps);
       const t1 = performance.now();
       out.speed = +((t1 - t0) / 1000).toFixed(2);
       // Segmented (10 s segments) must equal one-go exactly.
@@ -143,7 +143,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       for (let s = 0; s < L.length; s += seg) {
         const e = Math.min(L.length, s + seg);
         const a = Math.max(0, s - runUp);
-        const part = vmAppConvolveStereo(L.subarray(a, e), R.subarray(a, e), imps, a);
+        const part = await vmAppConvolveStereo(L.subarray(a, e), R.subarray(a, e), imps, a);
         for (let q = 0; q < 2; q++) for (let ch = 0; ch < 2; ch++) {
           const p = part[q][ch], w = both[q][ch];
           for (let i = s; i < e; i++) if (p[i - a] !== w[i]) diff++;

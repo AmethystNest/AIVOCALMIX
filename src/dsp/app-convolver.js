@@ -92,27 +92,37 @@ function vmAppFft(re, im, inverse) {
 }
 
 // Impulse spectra for one stereo impulse: per partition, the left and right
-// channel spectra (full length, already scaled by normalization / n).
-function vmPrepareAppImpulse(impulseChannels, sampleRate, block = VM_APP_CONVOLVER_BLOCK) {
+// channel spectra, bins 0..n/2 only (the signals are real), stored as
+// Float32 to keep the working memory small (a 5.4 s room impulse at 44.1 kHz
+// takes about 2 MB). Scaled by normalization / n.
+// `gain`, when given, replaces the ConvolverNode normalization (for an
+// impulse that already carries its gain).
+function vmPrepareAppImpulse(impulseChannels, sampleRate, block = VM_APP_CONVOLVER_BLOCK, gain = null) {
   const n = block * 2;
+  const bins = block + 1;
   const chans = impulseChannels.length === 1 ? [impulseChannels[0], impulseChannels[0]] : impulseChannels;
-  const scale = vmConvolverNormalizationScale(impulseChannels, sampleRate) / n;
+  const scale = (gain == null ? vmConvolverNormalizationScale(impulseChannels, sampleRate) : gain) / n;
   const len = chans[0].length;
   const parts = Math.max(1, Math.ceil(len / block));
+  const re = new Float64Array(n), im = new Float64Array(n);
   const spectra = [];
   for (let p = 0; p < parts; p++) {
     const pair = [];
     for (let ch = 0; ch < 2; ch++) {
-      const re = new Float64Array(n), im = new Float64Array(n);
+      re.fill(0); im.fill(0);
       const src = chans[ch];
       const end = Math.min(len, (p + 1) * block);
       for (let i = p * block; i < end; i++) re[i - p * block] = src[i] * scale;
       vmAppFft(re, im, false);
-      pair.push({ re, im });
+      pair.push({ re: Float32Array.from(re.subarray(0, bins)), im: Float32Array.from(im.subarray(0, bins)) });
     }
     spectra.push(pair);
   }
   return { block, n, parts, length: len, spectra };
+}
+
+function vmAppImpulseBytes(imp) {
+  return imp.parts * 2 * 2 * (imp.block + 1) * 4;
 }
 
 // Frames a segment has to start before its first kept frame so that its
@@ -123,50 +133,69 @@ function vmAppConvolverRunUpFrames(impulses) {
   return (parts + 1) * block;
 }
 
+// Working memory of vmAppConvolveStereo besides its outputs (bytes).
+function vmAppConvolverWorkingBytes(impulses) {
+  if (!impulses.length) return 0;
+  const block = impulses[0].block;
+  const maxParts = impulses.reduce((m, imp) => Math.max(m, imp.parts), 1);
+  const ring = maxParts * 4 * (block + 1) * 4;
+  const scratch = 4 * 2 * block * 8 + 2 * block * 8;
+  return ring + scratch + impulses.reduce((sum, imp) => sum + vmAppImpulseBytes(imp), 0);
+}
+
 // Convolve stereo input (inL, inR, Float32Array) with each prepared impulse.
 // `startFrame` is the input's position in the song; it must be a multiple of
 // the block size so the block grid stays the same for every segment.
-// Returns, per impulse, [outL, outR] (Float32Array, same length as input).
-function vmAppConvolveStereo(inL, inR, impulses, startFrame = 0) {
-  if (!impulses.length) return [];
+// `emit(q, base, wetL, wetR, count)` receives each finished block of impulse q
+// (Float64Array views, valid only during the call) for frames
+// [base, base + count) of the input. The input may be overwritten from inside
+// emit for frames up to base + count (the convolver keeps its own copy of the
+// block it still needs).
+async function vmAppConvolveStereoBlocks(inL, inR, impulses, startFrame, emit) {
+  if (!impulses.length) return;
   const block = impulses[0].block;
   const n = block * 2;
+  const bins = block + 1;
   if (startFrame % block !== 0) throw new Error('vmAppConvolveStereo: startFrame must be on the block grid');
   const len = inL.length;
   const blocks = Math.ceil(len / block);
   const maxParts = impulses.reduce((m, imp) => Math.max(m, imp.parts), 1);
-  // Ring of the latest input spectra, split per channel: ring[k] = {lr, li, rr, ri}.
+  // Ring of the latest input spectra (bins 0..n/2), per channel.
   const ring = [];
   for (let i = 0; i < maxParts; i++) {
-    ring.push({ lr: new Float64Array(n), li: new Float64Array(n), rr: new Float64Array(n), ri: new Float64Array(n) });
+    ring.push({ lr: new Float32Array(bins), li: new Float32Array(bins), rr: new Float32Array(bins), ri: new Float32Array(bins) });
   }
-  const outs = impulses.map(() => [new Float32Array(len), new Float32Array(len)]);
+  const prevL = new Float64Array(block), prevR = new Float64Array(block);
   const zr = new Float64Array(n), zi = new Float64Array(n);
   const yr = new Float64Array(n), yi = new Float64Array(n);
   for (let b = 0; b < blocks; b++) {
     // Overlap-save input window: previous block + this block.
-    for (let i = 0; i < n; i++) {
-      const idx = (b - 1) * block + i;
-      const ok = idx >= 0 && idx < len;
-      zr[i] = ok ? inL[idx] : 0;
-      zi[i] = ok ? inR[idx] : 0;
+    const base = b * block;
+    for (let i = 0; i < block; i++) { zr[i] = prevL[i]; zi[i] = prevR[i]; }
+    for (let i = 0; i < block; i++) {
+      const idx = base + i;
+      const ok = idx < len;
+      const l = ok ? inL[idx] : 0, r = ok ? inR[idx] : 0;
+      zr[block + i] = l; zi[block + i] = r;
+      prevL[i] = l; prevR[i] = r;
     }
     vmAppFft(zr, zi, false);
     const slot = ring[b % maxParts];
     // Split the packed spectrum into the left and right channel spectra.
-    for (let k = 0; k < n; k++) {
+    for (let k = 0; k < bins; k++) {
       const m = (n - k) & (n - 1);
       const ar = zr[k], ai = zi[k], br = zr[m], bi = -zi[m];
       slot.lr[k] = 0.5 * (ar + br); slot.li[k] = 0.5 * (ai + bi);
       slot.rr[k] = 0.5 * (ai - bi); slot.ri[k] = -0.5 * (ar - br);
     }
+    const count = Math.min(block, len - base);
     for (let q = 0; q < impulses.length; q++) {
       const imp = impulses[q];
       yr.fill(0); yi.fill(0);
       for (let p = 0; p < imp.parts && p <= b; p++) {
         const x = ring[(b - p) % maxParts];
         const hl = imp.spectra[p][0], hr = imp.spectra[p][1];
-        for (let k = 0; k < n; k++) {
+        for (let k = 0; k < bins; k++) {
           // Left product goes to the real part, right product to the
           // imaginary part (Y = YL + i*YR), so one inverse FFT gives both.
           const plr = x.lr[k] * hl.re[k] - x.li[k] * hl.im[k];
@@ -175,18 +204,35 @@ function vmAppConvolveStereo(inL, inR, impulses, startFrame = 0) {
           const pri = x.rr[k] * hr.im[k] + x.ri[k] * hr.re[k];
           yr[k] += plr - pri;
           yi[k] += pli + prr;
+          if (k > 0 && k < block) {
+            // Bin n-k: conj(YL) + i*conj(YR).
+            const m = n - k;
+            yr[m] += plr + pri;
+            yi[m] += prr - pli;
+          }
         }
       }
       vmAppFft(yr, yi, true);
-      const [oL, oR] = outs[q];
-      const base = b * block;
-      const end = Math.min(block, len - base);
-      for (let i = 0; i < end; i++) { oL[base + i] = yr[block + i]; oR[base + i] = yi[block + i]; }
+      emit(q, base, yr.subarray(block, block + count), yi.subarray(block, block + count), count);
     }
+    // Hand control back to the page now and then (same helper as the other
+    // long DSP loops); the numbers do not depend on it.
+    if (typeof yieldToBrowserIfDue === 'function') await yieldToBrowserIfDue();
   }
+}
+
+// Convenience form: resolves to, per impulse, [outL, outR] (Float32Array, same
+// length as the input).
+async function vmAppConvolveStereo(inL, inR, impulses, startFrame = 0) {
+  const len = inL.length;
+  const outs = impulses.map(() => [new Float32Array(len), new Float32Array(len)]);
+  await vmAppConvolveStereoBlocks(inL, inR, impulses, startFrame, (q, base, wl, wr, count) => {
+    const [oL, oR] = outs[q];
+    for (let i = 0; i < count; i++) { oL[base + i] = wl[i]; oR[base + i] = wr[i]; }
+  });
   return outs;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { VM_APP_CONVOLVER_BLOCK, vmConvolverNormalizationScale, vmAppFft, vmPrepareAppImpulse, vmAppConvolverRunUpFrames, vmAppConvolveStereo };
+  module.exports = { VM_APP_CONVOLVER_BLOCK, vmConvolverNormalizationScale, vmAppFft, vmPrepareAppImpulse, vmAppImpulseBytes, vmAppConvolverRunUpFrames, vmAppConvolverWorkingBytes, vmAppConvolveStereoBlocks, vmAppConvolveStereo };
 }

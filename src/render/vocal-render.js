@@ -139,17 +139,93 @@ async function applyPreProcessingSteps(samplesL, samplesR, sr, chain, onStepProg
   return { left: outL, right: outR };
 }
 
+// Mix render. When the chain has a reverb, the reverb is calculated by the
+// app (src/dsp/app-convolver.js) instead of the browser's ConvolverNode, so
+// that a song rendered in segments gives the same samples as one rendered in
+// one go. The steps before and after the reverb still run in the browser's
+// audio graph, in separate renders joined at the reverb: the samples handed
+// over are the ones the single graph would have passed to the reverb.
+// globalThis.VM_BROWSER_REVERB = true keeps the previous single-graph path
+// with ConvolverNode (used by the comparison test).
 async function renderChain(sourceSamplesL, sourceSamplesR, sr, chain) {
+  const totalFrames = sourceSamplesL.length + sr * 2;
+  const reverbAt = [];
+  chain.forEach((step, i) => { if (step && step.name === 'reverb') reverbAt.push(i); });
+  const copyIn = (L, R) => (buf) => { buf.copyToChannel(L, 0); buf.copyToChannel(R, 1); };
+  if (!reverbAt.length || globalThis.VM_BROWSER_REVERB === true || typeof vmAppConvolveStereoBlocks !== 'function') {
+    return renderChainGraph(sr, chain, sourceSamplesL.length, totalFrames, copyIn(sourceSamplesL, sourceSamplesR));
+  }
+  let fill = copyIn(sourceSamplesL, sourceSamplesR);
+  let sourceFrames = sourceSamplesL.length;
+  let from = 0;
+  for (const at of reverbAt) {
+    const held = { before: await renderChainGraph(sr, chain.slice(from, at), sourceFrames, totalFrames, fill) };
+    const params = chain[at].params;
+    const impulse = await vmMixReverbImpulse(sr, params);
+    const dryGain = 1 - params.mix * 0.5;
+    fill = async (buf) => {
+      await vmApplyMixReverb(held.before, buf, impulse, dryGain);
+      held.before = null; // not needed while the next part renders
+    };
+    sourceFrames = totalFrames;
+    from = at + 1;
+  }
+  return renderChainGraph(sr, chain.slice(from), sourceFrames, totalFrames, fill);
+}
+
+// The Mix reverb's impulse as one stereo impulse: Room and Plate (same
+// impulses as before, drawn in the same order), each through its cleanup EQ
+// (the same BiquadFilterNodes, run over the impulse instead of over the wet
+// signal, which is the same filter for a linear, time-invariant chain), times
+// its ConvolverNode normalization and its share of the mix, summed.
+async function vmMixReverbImpulse(sr, p) {
+  const irCtx = new OfflineAudioContext(2, 128, sr);
+  const room = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.3) * 3, p.predelayMs, 2, 'room');
+  const plate = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.3) * 2, p.predelayMs, 2, 'plate');
+  const channels = (b) => [b.getChannelData(0), b.getChannelData(1)];
+  const roomScale = vmConvolverNormalizationScale(channels(room), sr);
+  const plateScale = vmConvolverNormalizationScale(channels(plate), sr);
+  // The cleanup EQ's own ringing has died out long before 0.25 s.
+  const frames = Math.max(room.length, plate.length) + Math.round(sr * 0.25);
+  const ctx = new OfflineAudioContext(2, frames, sr);
+  function path(buffer, isPlate, gain) {
+    const src = ctx.createBufferSource(); src.buffer = buffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = isPlate ? 320 : 220; hp.Q.value = 0.7;
+    const dip = ctx.createBiquadFilter();
+    dip.type = 'peaking'; dip.frequency.value = 500; dip.Q.value = 1.0; dip.gain.value = isPlate ? -3.0 : -2.0;
+    const g = ctx.createGain(); g.gain.value = gain;
+    src.connect(hp); hp.connect(dip); dip.connect(g); g.connect(ctx.destination);
+    src.start();
+  }
+  path(room, false, p.mix * 0.6 * roomScale);
+  path(plate, true, p.mix * 0.4 * plateScale);
+  const combined = await ctx.startRendering();
+  return vmPrepareAppImpulse(channels(combined), sr, VM_APP_CONVOLVER_BLOCK, 1);
+}
+
+// dry * dryGain + reverb, written into the next render's source buffer.
+async function vmApplyMixReverb(before, target, impulse, dryGain) {
+  const inL = before.getChannelData(0), inR = before.getChannelData(1);
+  const outL = target.getChannelData(0), outR = target.getChannelData(1);
+  await vmAppConvolveStereoBlocks(inL, inR, [impulse], 0, (q, base, wetL, wetR, count) => {
+    for (let i = 0; i < count; i++) {
+      outL[base + i] = Math.fround(inL[base + i] * dryGain) + wetL[i];
+      outR[base + i] = Math.fround(inR[base + i] * dryGain) + wetR[i];
+    }
+  });
+}
+
+async function renderChainGraph(sr, chain, sourceFrames, totalFrames, fillSource) {
   // 常にステレオで処理する(以前はモノラル配列を受け取り、stereoWidenが
   // 有効な時だけ疑似ステレオ合成していたため、元のボーカルファイルに既に
   // 入っていたステレオ差分——例えばL/Rで違う動きをするディレイ効果等——が
   // アップロード時点のモノラル化で失われてしまっていた。呼び出し元
   // (btnRenderMixハンドラ)でstate.vocalBufferから直接L/Rチャンネルを渡すよう
   // 変更し、この関数自体も入力の長さに関わらず常に2chで処理する)。
-  const offlineCtx = new OfflineAudioContext(2, sourceSamplesL.length + sr * 2, sr);
-  const srcBuffer = offlineCtx.createBuffer(2, sourceSamplesL.length, sr);
-  srcBuffer.copyToChannel(sourceSamplesL, 0);
-  srcBuffer.copyToChannel(sourceSamplesR, 1);
+  const offlineCtx = new OfflineAudioContext(2, totalFrames, sr);
+  const srcBuffer = offlineCtx.createBuffer(2, sourceFrames, sr);
+  await fillSource(srcBuffer);
   const src = offlineCtx.createBufferSource();
   src.buffer = srcBuffer;
 
