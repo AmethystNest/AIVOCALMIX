@@ -34,7 +34,7 @@ jobs:
                    final-export-memory-regression ios-save-regression ios-wav-preflight-regression \
                    premaster-memory-regression upload-picker-regression wav-integrity-regression \
                    youtube-master-regression limiter-quality limiter-inplace-equivalence \
-                   export-reuse-equivalence premaster-keeps-vocal; do
+                   export-reuse-equivalence premaster-keeps-vocal segmented-export-equivalence; do
             echo "::group::$t"; node "tests/$t.cjs"; echo "::endgroup::"
           done
 
@@ -87,6 +87,8 @@ jobs:
         run: node tests/audio-session.cjs
       - name: Segment seam measurement (prints differences only)
         run: node tests/segment-seam-measurement.cjs
+      - name: Segmented export (byte-identical to the usual export)
+        run: node tests/segmented-export-browser.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
         if: matrix.browser == 'chromium'
         run: node tests/baseline-metrics.cjs --check docs/baseline/chromium.json
