@@ -87,6 +87,8 @@ jobs:
         run: node tests/audio-session.cjs
       - name: Segment seam measurement (prints differences only)
         run: node tests/segment-seam-measurement.cjs
+      - name: Mix reverb seam measurement (prints differences only)
+        run: node tests/mix-reverb-seam-measurement.cjs
       - name: Segmented export (byte-identical to the usual export)
         run: node tests/segmented-export-browser.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
