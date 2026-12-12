@@ -123,3 +123,6 @@ Where the song is still built (Mix/FX render, YouTube, premaster), fewer full-le
 
 ## Faster long processing: yield only when due (cache v93)
 Chunk loops used to wait for a frame (`yieldToBrowser()`, requestAnimationFrame + setTimeout) after every chunk, and M7 measured an export spending about 9 of 11.7 s in those waits. The 74 waits inside chunk loops (DSP, true peak, resampling, WAV encoding, combine, analysis) now call `yieldToBrowserIfDue()`, which yields only after about 32 ms of work since the last yield. Status messages are still painted, and the waits before heavy steps are unchanged. Only scheduling changes, so the output is bit-identical (the Chromium baseline is not re-recorded). Speed on an iPhone is not measured yet.
+
+## Lighter loading on phones (cache v94)
+`index.html` carried the same 185 KB home mascot image twice as inline data, and `styles/app.css` carried a 227 KB background image that a later stylesheet always overrides (it never appeared on any screen). The mascot is now one cached file, `assets/home-mascot-d472.png` (same image bytes, added to the app shell for offline use), and the unused background declaration is gone: `index.html` 645 KB → 275 KB, `styles/app.css` 259 KB → 32 KB. The page should look the same; this has not been compared on a device.
