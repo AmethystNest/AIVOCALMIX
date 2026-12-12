@@ -18,7 +18,6 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(baseUrl + 'index.html');
   await page.waitForTimeout(800);
-  await page.addScriptTag({ url: baseUrl + 'src/dsp/app-convolver.js' });
 
   const result = await page.evaluate(async () => {
     const out = { rows: [], speed: null, segmentedIdentical: null };
