@@ -330,22 +330,28 @@ async function renderFx(sourceBuffer, sr, shouldCancel, reverbLabel) {
   // 「原音そのものの質感を変える」処理なので、wetとして混ぜるのではなく
   // dry信号の経路上に挿入する。
   let dryChain = drySrc;
+  if (dryBuffer.numberOfChannels < 2) {
+    // A mono source played directly is turned into the same channel on both
+    // sides (speakers up-mix), as the old stereo copy was, before the drive.
+    // The drive's oversampling gives other values on a mono signal in
+    // Chromium, so it always gets the stereo one.
+    const upmix = offlineCtx.createGain();
+    upmix.channelCount = 2;
+    upmix.channelCountMode = 'explicit';
+    upmix.channelInterpretation = 'speakers';
+    drySrc.connect(upmix);
+    dryChain = upmix;
+  }
   if (!hasDriveRegion && driveOn && driveAmount > 0) {
     const shaper = offlineCtx.createWaveShaper();
     shaper.curve = buildSaturationCurve(driveAmount, driveCharacter === 'asymmetric');
     shaper.oversample = '4x'; // エイリアシング(折り返しノイズ)対策
-    drySrc.connect(shaper);
+    dryChain.connect(shaper);
     dryChain = shaper;
   }
-  if (dryBuffer.numberOfChannels > 1) {
-    const drySplitter = offlineCtx.createChannelSplitter(2);
-    dryChain.connect(drySplitter);
-    drySplitter.connect(merger, 0, 0); drySplitter.connect(merger, 1, 1);
-  } else {
-    // A mono source played directly: the same channel on both sides, as the
-    // old stereo copy had.
-    dryChain.connect(merger, 0, 0); dryChain.connect(merger, 0, 1);
-  }
+  const drySplitter = offlineCtx.createChannelSplitter(2);
+  dryChain.connect(drySplitter);
+  drySplitter.connect(merger, 0, 0); drySplitter.connect(merger, 1, 1);
 
   // 区間指定FXがある場合は、全体設定が0でも区間内で値が入る可能性があるため
   // 処理自体は有効化しておく(実際のFX量はカーブ側で0になるので影響はない)。
