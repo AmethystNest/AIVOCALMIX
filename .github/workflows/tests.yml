@@ -93,6 +93,8 @@ jobs:
         run: node tests/app-reverb-mix.cjs
       - name: Split Mix render (byte-identical to the usual Mix)
         run: node tests/split-mix-browser.cjs
+      - name: Split Harmony render (byte-identical to the usual Harmony)
+        run: node tests/split-harmony-browser.cjs
       - name: Segmented export (byte-identical to the usual export)
         run: node tests/segmented-export-browser.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)

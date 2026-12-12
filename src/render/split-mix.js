@@ -112,67 +112,92 @@ async function prepareSplitMixVocal(vocalL, vocalR, sr, chain, onStepProgress) {
   return { buffer: out, sourceFrames: n };
 }
 
-// One browser-graph part of the chain, rendered piece by piece over `out`.
-// `sourceFrames`: where the source of this part ends (renderChainGraph's
-// sourceFrames); after it the graph hears silence. Pieces never start after
-// it, so a graph that stops working on silence behaves as in one go.
-async function vmSplitMixGraphStage(out, sr, chain, sourceFrames, settings, onProgress) {
-  const totalFrames = out.length;
-  const L = out.getChannelData(0), R = out.getChannelData(1);
+// One browser-graph stage rendered piece by piece (shared by the split Mix
+// and the split Harmony render, src/render/split-harmony.js).
+// - inCh / outCh: the input and output channel arrays. The same arrays mean
+//   the stage writes over its input; the input samples a piece's run-up needs
+//   are then kept in a small carry before they are overwritten.
+// - sourceFrames: where the input ends (the graph hears silence after it).
+//   Pieces never start after it, so a graph that stops working on silence
+//   behaves as in one go; the last piece takes the input's end and the tail.
+// - render(sourceFrames, totalFrames, fill): renders one piece with the
+//   stage's graph (fill(buffer) writes the piece's input into the source).
+async function vmSplitGraphStage(opts) {
+  const { inCh, outCh, sr, sourceFrames, totalFrames, settings, render, onProgress } = opts;
+  const inPlace = inCh[0] === outCh[0];
   const seg = vmSplitMixFrames(settings.segmentSec, sr);
   const O = vmSplitMixFrames(settings.checkSec, sr);
   const prerolls = [settings.prerollSec, ...(settings.retryPrerollSec || [])].map((s) => vmSplitMixFrames(s, sr));
   const maxPre = Math.max(...prerolls);
-  // Input samples just before the current piece (already overwritten in `out`).
+  // In place: input samples just before the current piece (already overwritten).
   let carryStart = 0;
-  let carryL = new Float32Array(0), carryR = new Float32Array(0);
+  let carry = inCh.map(() => new Float32Array(0));
   const stats = { pieces: 0, retries: 0 };
 
   for (let s = 0; s < totalFrames;) {
     let e = Math.min(totalFrames, s + seg);
-    if (e >= sourceFrames) e = totalFrames; // the last piece takes the source's end and the tail
+    if (e >= sourceFrames) e = totalFrames;
     let accepted = null, acceptedStart = 0;
     for (let attempt = 0; attempt < prerolls.length; attempt++) {
       const a = Math.max(0, s - prerolls[attempt]);
       const srcEnd = Math.min(sourceFrames, e);
-      const rendered = await renderChainGraph(sr, chain, srcEnd - a, e - a, (buf) => {
-        const dL = buf.getChannelData(0), dR = buf.getChannelData(1);
-        for (let i = a; i < Math.min(s, srcEnd); i++) { dL[i - a] = carryL[i - carryStart]; dR[i - a] = carryR[i - carryStart]; }
-        if (srcEnd > s) { dL.set(L.subarray(s, srcEnd), s - a); dR.set(R.subarray(s, srcEnd), s - a); }
+      const rendered = await render(srcEnd - a, e - a, (buf) => {
+        for (let ch = 0; ch < inCh.length; ch++) {
+          const d = buf.getChannelData(ch), x = inCh[ch];
+          if (inPlace) {
+            const c = carry[ch];
+            for (let i = a; i < Math.min(s, srcEnd); i++) d[i - a] = c[i - carryStart];
+            if (srcEnd > s) d.set(x.subarray(s, srcEnd), s - a);
+          } else if (srcEnd > a) {
+            d.set(x.subarray(a, srcEnd), 0);
+          }
+        }
       });
       let same = true;
       if (s > 0) {
-        const rL = rendered.getChannelData(0), rR = rendered.getChannelData(1);
-        for (let i = Math.max(a, s - O); i < s && same; i++) {
-          if (rL[i - a] !== L[i] || rR[i - a] !== R[i]) same = false;
+        for (let ch = 0; ch < outCh.length && same; ch++) {
+          const r = rendered.getChannelData(ch), y = outCh[ch];
+          for (let i = Math.max(a, s - O); i < s; i++) {
+            if (r[i - a] !== y[i]) { same = false; break; }
+          }
         }
       }
       if (same) { accepted = rendered; acceptedStart = a; break; }
       stats.retries++;
-      if (typeof console !== 'undefined') console.warn('[split-mix/seam-retry]', { s, preroll: prerolls[attempt] });
+      if (typeof console !== 'undefined') console.warn('[split-render/seam-retry]', { s, preroll: prerolls[attempt] });
     }
     if (!accepted) {
-      throw vmSplitMixError('VM_SPLIT_MIX_MISMATCH', '分割したMixのつなぎ目が一致しませんでした');
+      throw vmSplitMixError(opts.errorCode || 'VM_SPLIT_MIX_MISMATCH', opts.errorMessage || '分割したMixのつなぎ目が一致しませんでした');
     }
-    // Keep the input run-up the next piece needs, then write this piece.
-    const nextCarryStart = Math.max(0, e - maxPre);
-    const keep = e - nextCarryStart;
-    const nL = new Float32Array(keep), nR = new Float32Array(keep);
-    for (let i = nextCarryStart; i < e; i++) {
-      const fromCarry = i < s;
-      nL[i - nextCarryStart] = fromCarry ? carryL[i - carryStart] : L[i];
-      nR[i - nextCarryStart] = fromCarry ? carryR[i - carryStart] : R[i];
+    if (inPlace) {
+      // Keep the input run-up the next piece needs, then write this piece.
+      const nextCarryStart = Math.max(0, e - maxPre);
+      const keep = e - nextCarryStart;
+      carry = inCh.map((x, ch) => {
+        const c = carry[ch], n = new Float32Array(keep);
+        for (let i = nextCarryStart; i < e; i++) n[i - nextCarryStart] = i < s ? c[i - carryStart] : x[i];
+        return n;
+      });
+      carryStart = nextCarryStart;
     }
-    carryL = nL; carryR = nR; carryStart = nextCarryStart;
-    const rL = accepted.getChannelData(0), rR = accepted.getChannelData(1);
-    L.set(rL.subarray(s - acceptedStart, e - acceptedStart), s);
-    R.set(rR.subarray(s - acceptedStart, e - acceptedStart), s);
+    for (let ch = 0; ch < outCh.length; ch++) {
+      outCh[ch].set(accepted.getChannelData(ch).subarray(s - acceptedStart, e - acceptedStart), s);
+    }
     stats.pieces++;
     s = e;
     if (onProgress) onProgress(s / totalFrames);
     if (typeof yieldToBrowserIfDue === 'function') await yieldToBrowserIfDue();
   }
   return stats;
+}
+
+// One browser-graph part of the Vocal chain, rendered piece by piece over `out`.
+async function vmSplitMixGraphStage(out, sr, chain, sourceFrames, settings, onProgress) {
+  const ch = [out.getChannelData(0), out.getChannelData(1)];
+  return vmSplitGraphStage({
+    inCh: ch, outCh: ch, sr, sourceFrames, totalFrames: out.length, settings, onProgress,
+    render: (sf, tf, fill) => renderChainGraph(sr, chain, sf, tf, fill),
+  });
 }
 
 // Step 2: the Vocal chain over the prepared buffer, as renderChain does it

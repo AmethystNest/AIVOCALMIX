@@ -38,10 +38,7 @@ async function renderHarmonyMonoChainSegment(samples, sr, chain) {
   }
   const held = { before: await renderHarmonyMonoGraph(sr, chain.slice(0, at), samples.length, totalFrames, copyIn) };
   const p = chain[at].params;
-  const irCtx = new OfflineAudioContext(1, 128, sr);
-  const ir = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.2), p.predelayMs, 1, p.character);
-  const irData = ir.getChannelData(0);
-  const impulse = vmPrepareAppImpulse([irData], sr, VM_APP_CONVOLVER_BLOCK, vmConvolverNormalizationScale([irData], sr) * p.mix);
+  const impulse = await vmHarmonyReverbImpulse(sr, p);
   const dryGain = 1 - p.mix;
   return renderHarmonyMonoGraph(sr, chain.slice(at + 1), totalFrames, totalFrames, async (buf) => {
     const x = held.before.getChannelData(0);
@@ -51,6 +48,14 @@ async function renderHarmonyMonoChainSegment(samples, sr, chain) {
     });
     held.before = null;
   });
+}
+
+// The Harmony reverb's impulse for the app convolver (wet level included).
+async function vmHarmonyReverbImpulse(sr, p) {
+  const irCtx = new OfflineAudioContext(1, 128, sr);
+  const ir = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.2), p.predelayMs, 1, p.character);
+  const irData = ir.getChannelData(0);
+  return vmPrepareAppImpulse([irData], sr, VM_APP_CONVOLVER_BLOCK, vmConvolverNormalizationScale([irData], sr) * p.mix);
 }
 
 async function renderHarmonyMonoGraph(sr, chain, sourceFrames, totalFrames, fillSource) {
@@ -111,9 +116,21 @@ async function renderHarmonyMonoGraph(sr, chain, sourceFrames, totalFrames, fill
 // 異なるHaas遅延で対称に位相分散させる設計に変更した。両チャンネルとも
 // dry+wetを織り交ぜることで、左右どちらからも包まれるような質感になる。
 async function renderHarmonyStereoWiden(monoSamples, sr, width, doublerBehind, inputGainLin = 1) {
-  const offlineCtx = new OfflineAudioContext(2, monoSamples.length + Math.floor(sr * 0.08), sr);
-  const srcBuffer = offlineCtx.createBuffer(1, monoSamples.length, sr);
-  srcBuffer.copyToChannel(monoSamples, 0);
+  const rendered = await renderHarmonyWidenGraph(
+    sr, width, doublerBehind, inputGainLin,
+    monoSamples.length, monoSamples.length + Math.floor(sr * 0.08),
+    (buf) => buf.copyToChannel(monoSamples, 0)
+  );
+  const safeRendered = await applySafetyLimiterIfNeeded(rendered, -0.1);
+  if (VM_RENDER_DEBUG) console.log('[renderHarmonyStereoWiden] harmony単体:', measureLevels(safeRendered));
+  return safeRendered;
+}
+
+// The widening graph alone (the split Harmony render renders it piece by piece).
+async function renderHarmonyWidenGraph(sr, width, doublerBehind, inputGainLin, sourceFrames, totalFrames, fillSource) {
+  const offlineCtx = new OfflineAudioContext(2, totalFrames, sr);
+  const srcBuffer = offlineCtx.createBuffer(1, sourceFrames, sr);
+  await fillSource(srcBuffer);
   const src = offlineCtx.createBufferSource(); src.buffer = srcBuffer;
 
   // D281: Harmony trimを全長Float32Arrayへ焼き込まず、定数GainNodeで適用。
@@ -177,10 +194,7 @@ async function renderHarmonyStereoWiden(monoSamples, sr, width, doublerBehind, i
   merger.connect(limiter); limiter.connect(offlineCtx.destination);
 
   src.start();
-  const rendered = await offlineCtx.startRendering();
-  const safeRendered = await applySafetyLimiterIfNeeded(rendered, -0.1);
-  if (VM_RENDER_DEBUG) console.log('[renderHarmonyStereoWiden] harmony単体:', measureLevels(safeRendered));
-  return safeRendered;
+  return await offlineCtx.startRendering();
 }
 
 // 2つのAudioBufferを(モノ/ステレオ混在OK)実際に加算合成する。
