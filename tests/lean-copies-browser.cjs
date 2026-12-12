@@ -12,7 +12,8 @@
 // so the two passes are compared as they are, with Math.random left alone:
 // the page counts its calls, and no Mix or FX render may draw from it. Where
 // the engine itself still varies between two identical renders, pairs that
-// go through such a render are judged against that measured variation (and
+// go through such a render are judged against that measured variation (the
+// Mix vocal, the FX vocal and the FX song built from it) (and
 // float rounding below -120 dBFS) instead of bit for bit.
 const { chromium, webkit } = require('playwright');
 const { syntheticInputs, syntheticHarmony } = require('./baseline-metrics.cjs');
@@ -161,10 +162,22 @@ async function runCase(browser, name, inputs) {
         return renderMixVocal(vl, vr, sr, chain, plan, () => {});
       };
       const fxRender = () => renderFx(state.mixedBuffer, sr, () => false, 'fx-vocal');
+      // The FX song from each FX render, built the way the FX button builds
+      // it (final vocal level, then the full song with its look-ahead
+      // limiter): a tiny FX difference can come out larger there.
+      const songOf = async (fx) => {
+        const keep = state.finalBuffer;
+        try {
+          state.finalBuffer = await finalizeVocalLevelAgainstInstrumental(fx, sr, state.vocalManualTrimDb);
+          return await assembleFullSong();
+        } finally { state.finalBuffer = keep; }
+      };
       const mixA = await mixRender(), mixB = await mixRender();
       const fxA = await fxRender(), fxB = await fxRender();
-      out.engineVariation = { mix: L.compare(mixA, mixB), fx: L.compare(fxA, fxB) };
-      out.varies = out.engineVariation.mix.diff !== 0 || out.engineVariation.fx.diff !== 0;
+      const fxVariation = L.compare(fxA, fxB);
+      const songA = await songOf(fxA), songB = await songOf(fxB);
+      out.engineVariation = { mix: L.compare(mixA, mixB), fx: fxVariation, fxSong: L.compare(songA, songB) };
+      out.varies = Object.values(out.engineVariation).some((c) => c.diff !== 0);
       const pairs = {
         mixed1: [u.mixed1, l.mixed1], mixSong1: [u.mixSong1, l.mixSong1],
         mixed2: [u.mixed2, l.mixed2], mixSong2: [u.mixSong2, l.mixSong2],
@@ -179,7 +192,7 @@ async function runCase(browser, name, inputs) {
       // Rebuilt from kept buffers only: always bit for bit.
       const alwaysExact = new Set(['leanDownloadIsMixSong', 'leanRestoreIsMixSong', 'usualDownloadIsMixSong']);
       const ev = out.engineVariation;
-      const worst = Math.max(...[ev.mix, ev.fx].filter((c) => c.diff > 0 && c.maxDb != null).map((c) => c.maxDb), -Infinity);
+      const worst = Math.max(...[ev.mix, ev.fx, ev.fxSong].filter((c) => c.diff > 0 && c.maxDb != null).map((c) => c.maxDb), -Infinity);
       for (const [k, [x, y]] of Object.entries(pairs)) {
         const c = L.compare(x, y);
         out.checks[k] = c;
