@@ -1,0 +1,192 @@
+// Lean mode (src/render/lean-copies.js) through the real app in a browser.
+// The same project goes through Mix, a volume change, FX and a second volume
+// change twice in one page: first as usual, then with
+// globalThis.VM_FORCE_LEAN_COPIES set. Lean mode lets go of the copies before
+// the final vocal level and of the Mix song after FX, and renders or builds
+// them again when needed. Checks, for each step, that the lean results have
+// the samples of the usual ones (the Mix vocal, the FX vocal and both songs),
+// that the copies really were let go, that the Mix song rebuilt after the
+// FX result is invalidated and the one built for the Mix download match the
+// usual Mix song, and prints the memory kept after FX in both modes.
+// Where the browser's own FX render varies between two identical renders
+// (seen in Chromium for graphs with delays), the FX vocal rendered again may
+// differ within that variation; WebKit (the iPhone engine) must match bit for
+// bit.
+const { chromium, webkit } = require('playwright');
+const { syntheticInputs, syntheticHarmony } = require('./baseline-metrics.cjs');
+const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
+const VARIES_BOUND_DB = -60;
+
+async function runCase(browser, name, inputs) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', (d) => d.accept());
+  try {
+    await page.goto(baseUrl);
+    await page.waitForFunction(async () => {
+      document.querySelector('.tab-btn[data-screen="upload"]')?.click();
+      await new Promise((r) => setTimeout(r, 100));
+      return document.body.dataset.screen === 'upload';
+    }, null, { timeout: 30000, polling: 250 });
+    await page.locator('#fileVocal').setInputFiles({ name: 'vocal.wav', mimeType: 'audio/wav', buffer: inputs.vocal });
+    await page.locator('#fileInst').setInputFiles({ name: 'inst.wav', mimeType: 'audio/wav', buffer: inputs.inst });
+    if (inputs.harmony) {
+      await page.locator('#fileHarmony').setInputFiles({ name: 'harmony.wav', mimeType: 'audio/wav', buffer: inputs.harmony });
+      await page.waitForFunction(() => !!state.harmonyBuffer, null, { timeout: 60000 });
+    }
+    await page.waitForFunction(() => !document.querySelector('#btnAnalyze').disabled, null, { timeout: 60000 });
+    await page.locator('#btnAnalyze').click();
+    await page.waitForFunction(() => document.body.dataset.screen === 'analysis' && !state.isAnalyzing, null, { timeout: 180000 });
+
+    await page.evaluate(() => {
+      window.__lean = { saved: {}, rows: [], fails: [] };
+      window.__lean.copy = (buf) => {
+        if (!buf) return null;
+        const b = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length: buf.length, sampleRate: buf.sampleRate });
+        for (let ch = 0; ch < buf.numberOfChannels; ch++) b.copyToChannel(buf.getChannelData(ch), ch);
+        return b;
+      };
+      window.__lean.compare = (a, b) => {
+        if (!a || !b) return { missing: true };
+        if (a.length !== b.length || a.numberOfChannels !== b.numberOfChannels) return { diff: -1, lengthA: a.length, lengthB: b.length };
+        let diff = 0, max = 0;
+        for (let ch = 0; ch < a.numberOfChannels; ch++) {
+          const x = a.getChannelData(ch), y = b.getChannelData(ch);
+          for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) { diff++; max = Math.max(max, Math.abs(x[i] - y[i])); }
+        }
+        return { diff, maxDb: max > 0 ? +(20 * Math.log10(max)).toFixed(1) : null };
+      };
+      window.__lean.keptBytes = () => {
+        const seen = new Set(); let bytes = 0;
+        const add = (b) => { if (b && b.getChannelData && !seen.has(b)) { seen.add(b); bytes += b.length * b.numberOfChannels * 4; } };
+        ['vocalBuffer', 'instBuffer', 'harmonyBuffer', 'mixedBuffer', 'mixedBufferPreTrim', 'finalBuffer', 'finalBufferPreTrim',
+          'harmonyOnlyBuffer', 'harmonyOnlyFxBuffer', 'mixedSongBuffer', 'fxSongBuffer', 'beforeBuffer'].forEach((k) => add(state[k]));
+        return { bytes, songBytes: (state.vocalBuffer.length * 2 * 4) };
+      };
+    });
+
+    const click = (id) => page.evaluate((id) => document.getElementById(id).click(), id);
+    const idle = () => page.waitForFunction(() => !state.isRendering, null, { timeout: 300000, polling: 100 });
+    async function setVolume(db) {
+      await page.evaluate((db) => {
+        const s = document.getElementById('finalVolumeSlider');
+        s.value = String(db); s.dispatchEvent(new Event('input', { bubbles: true }));
+      }, db);
+    }
+    async function pass(mode) {
+      await page.evaluate((lean) => { globalThis.VM_FORCE_LEAN_COPIES = lean; }, mode === 'lean');
+      await setVolume(0);
+      await click('btnRenderMix');
+      await page.waitForFunction(() => !state.isRendering && (state.mixedSongBuffer || state.mixedSongDropped), null, { timeout: 300000, polling: 100 });
+      await page.evaluate((mode) => {
+        const L = window.__lean, s = (L.saved[mode] = {});
+        s.mixed1 = L.copy(state.mixedBuffer); s.mixSong1 = L.copy(state.mixedSongBuffer);
+        s.mixPreTrimKept = !!state.mixedBufferPreTrim; s.mixPreTrimDropped = state.mixedPreTrimDropped;
+        s.mixTrimmed = state.mixedBufferPreTrim !== state.mixedBuffer;
+      }, mode);
+      await setVolume(2);
+      await click('btnRerenderVolume');
+      await idle();
+      await page.evaluate((mode) => {
+        const L = window.__lean, s = L.saved[mode];
+        s.mixed2 = L.copy(state.mixedBuffer); s.mixSong2 = L.copy(state.mixedSongBuffer);
+      }, mode);
+      await click('btnRenderFx');
+      await page.waitForFunction(() => !state.isRendering && !!state.fxSongBuffer, null, { timeout: 300000, polling: 100 });
+      await page.evaluate((mode) => {
+        const L = window.__lean, s = L.saved[mode];
+        s.final1 = L.copy(state.finalBuffer); s.fxSong1 = L.copy(state.fxSongBuffer);
+        s.afterFx = { finalPreTrimKept: !!state.finalBufferPreTrim, finalPreTrimDropped: state.finalPreTrimDropped,
+          mixSongKept: !!state.mixedSongBuffer, mixSongDropped: state.mixedSongDropped,
+          mixDownloadEnabled: !document.getElementById('btnDownloadMix').disabled, kept: L.keptBytes() };
+      }, mode);
+      await setVolume(-1.5);
+      await click('btnRerenderVolume');
+      await idle();
+      await page.evaluate(async (mode) => {
+        const L = window.__lean, s = L.saved[mode];
+        s.final2 = L.copy(state.finalBuffer); s.fxSong2 = L.copy(state.fxSongBuffer);
+        s.mixSongForDownload = L.copy(state.mixedSongBuffer || await vmMixSongForDownload());
+        s.finalAfterDownload = state.finalBuffer === null ? 'null' : 'kept';
+        markFxConfigChanged();
+        if (typeof vmMixSongRestore !== 'undefined' && vmMixSongRestore) await vmMixSongRestore;
+        s.mixSongAfterFxChange = L.copy(state.mixedSongBuffer);
+        s.latestIsMixSong = getLatestSongBuffer() === state.mixedSongBuffer && !!state.mixedSongBuffer;
+      }, mode);
+    }
+
+    await pass('usual');
+    await pass('lean');
+
+    const report = await page.evaluate(async () => {
+      const L = window.__lean, u = L.saved.usual, l = L.saved.lean;
+      const out = { checks: {}, flags: {}, fails: [], varies: false };
+      // Does the engine's own FX render vary between two identical renders?
+      const sr = state.vocalBuffer.sampleRate;
+      const a = await renderFx(state.mixedBuffer, sr, () => false);
+      const b = await renderFx(state.mixedBuffer, sr, () => false);
+      const fxVar = L.compare(a, b);
+      out.fxEngineVariation = fxVar;
+      out.varies = fxVar.diff !== 0;
+      const pairs = {
+        mixed1: [u.mixed1, l.mixed1], mixSong1: [u.mixSong1, l.mixSong1],
+        mixed2: [u.mixed2, l.mixed2], mixSong2: [u.mixSong2, l.mixSong2],
+        final1: [u.final1, l.final1], fxSong1: [u.fxSong1, l.fxSong1],
+        final2: [u.final2, l.final2], fxSong2: [u.fxSong2, l.fxSong2],
+        mixSongForDownload: [u.mixSong2, l.mixSongForDownload],
+        mixSongAfterFxChange: [u.mixSong2, l.mixSongAfterFxChange],
+        usualDownloadIsMixSong: [u.mixSong2, u.mixSongForDownload],
+      };
+      // Steps that render FX again in lean mode may carry the engine's variation.
+      const fxRerendered = new Set(['final2', 'fxSong2']);
+      for (const [k, [x, y]] of Object.entries(pairs)) {
+        const c = L.compare(x, y);
+        out.checks[k] = c;
+        const exact = c.diff === 0;
+        const withinVariation = out.varies && fxRerendered.has(k) && c.diff > 0 && c.maxDb != null && c.maxDb <= -60;
+        if (!exact && !withinVariation) out.fails.push(k);
+      }
+      out.flags = {
+        usual: { mixPreTrimKept: u.mixPreTrimKept, afterFx: u.afterFx, finalAfterDownload: u.finalAfterDownload, latestIsMixSong: u.latestIsMixSong },
+        lean: { mixPreTrimKept: l.mixPreTrimKept, mixPreTrimDropped: l.mixPreTrimDropped, mixTrimmed: l.mixTrimmed, afterFx: l.afterFx, finalAfterDownload: l.finalAfterDownload, latestIsMixSong: l.latestIsMixSong },
+      };
+      if (!u.mixPreTrimKept) out.fails.push('usual should keep the Mix pre-trim copy');
+      if (!u.afterFx.finalPreTrimKept || !u.afterFx.mixSongKept) out.fails.push('usual should keep its copies after FX');
+      if (l.mixTrimmed && (l.mixPreTrimKept || !l.mixPreTrimDropped)) out.fails.push('lean should let go of the Mix pre-trim copy');
+      if (l.afterFx.finalPreTrimKept || !l.afterFx.finalPreTrimDropped) out.fails.push('lean should let go of the FX pre-trim copy');
+      if (l.afterFx.mixSongKept || !l.afterFx.mixSongDropped) out.fails.push('lean should let go of the Mix song after FX');
+      if (!l.afterFx.mixDownloadEnabled) out.fails.push('lean Mix download button should stay enabled');
+      if (l.finalAfterDownload !== 'kept') out.fails.push('lean Mix download must give back the FX vocal');
+      if (!u.latestIsMixSong || !l.latestIsMixSong) out.fails.push('after an FX change the Mix song should be the latest song');
+      const s = u.afterFx.kept.songBytes;
+      out.keptAfterFx = { usualSongs: +(u.afterFx.kept.bytes / s).toFixed(2), leanSongs: +(l.afterFx.kept.bytes / s).toFixed(2) };
+      return out;
+    });
+    if (errors.length) report.fails.push('page errors: ' + errors.join(' | '));
+    return { name, ...report };
+  } finally {
+    await page.close();
+  }
+}
+
+(async () => {
+  const engine = process.env.VM_BROWSER || 'chromium';
+  const browser = await ({ chromium, webkit }[engine]).launch();
+  const results = [];
+  try {
+    const p48 = syntheticInputs(48000, 14, { vocalGain: 1.6, instGain: 1.4 });
+    results.push(await runCase(browser, '48k vocal+inst', { vocal: p48.vocal, inst: p48.inst }));
+    const p44 = syntheticInputs(44100, 12, { vocalGain: 1.6, instGain: 1.4 });
+    results.push(await runCase(browser, '44.1k vocal+inst+harmony', { vocal: p44.vocal, inst: p44.inst, harmony: syntheticHarmony(44100, 12) }));
+  } finally {
+    await browser.close();
+  }
+  let failed = false;
+  for (const r of results) {
+    console.log(JSON.stringify(r));
+    if (r.fails.length) failed = true;
+  }
+  if (failed) { console.error(`lean copies (${engine}): FAIL`); process.exit(1); }
+  console.log(`lean copies (${engine}): PASS ` + results.map((r) => `${r.name}: kept after FX ${r.keptAfterFx.usualSongs} -> ${r.keptAfterFx.leanSongs} song lengths${r.varies ? ' (FX engine varies)' : ''}`).join('; '));
+})().catch((e) => { console.error(e); process.exit(1); });

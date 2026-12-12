@@ -17,6 +17,9 @@ const state = {
   mixedBufferPreTrim: null, // ↑の音量最終補正をかける"前"の状態(Previewでの音量再調整を高速化するために保持)
   finalBuffer: null,        // Vocal向けFXまで適用した結果(ボーカルのみ、AudioBuffer)
   finalBufferPreTrim: null, // ↑の音量最終補正をかける"前"の状態
+  // Lean mode (src/render/lean-copies.js): set when the copy was let go and
+  // has to be rendered again or rebuilt when needed.
+  mixedPreTrimDropped: false, finalPreTrimDropped: false, mixedSongDropped: false,
   harmonyOnlyBuffer: null,  // 馴染ませ処理後のハモリ単体(ステレオ、ボーカル/伴奏は含まない)
   harmonyOnlyFxBuffer: null,// ↑にHarmony向けFXを適用した結果(ステレオ、ハモリ単体のまま)
   mixedSongBuffer: null,    // Vocal(+Harmony) + 伴奏(実際に聴く/書き出す曲としてのMIX。Harmonyステムがあれば含む)
@@ -179,7 +182,8 @@ const VM_DERIVED_KEYS = [
   'finalBuffer','finalBufferPreTrim','harmonyOnlyBuffer','harmonyOnlyFxBuffer',
   'harmonyProcessedPreTrim','mixedSongBuffer','fxSongBuffer','beforeBuffer',
   'referenceMatch','referenceMatchedBuffer','referenceCorrection','stemReviewCurrentBuffer','stemReviewCurrentLabel',
-  'harmonyDiagCurrentBuffer','harmonyDiagCurrentLabel','renderHistory','_harmonyComputed'
+  'harmonyDiagCurrentBuffer','harmonyDiagCurrentLabel','renderHistory','_harmonyComputed',
+  'mixedPreTrimDropped','finalPreTrimDropped','mixedSongDropped'
 ];
 function snapshotDerivedState() {
   const snap = {};
@@ -193,7 +197,7 @@ function restoreDerivedState(snap) {
   if (!snap) return;
   VM_DERIVED_KEYS.forEach((k) => { if (Object.prototype.hasOwnProperty.call(snap, k)) state[k] = snap[k]; });
   const dlMix = document.getElementById('btnDownloadMix');
-  if (dlMix) dlMix.disabled = !state.mixedSongBuffer;
+  if (dlMix) dlMix.disabled = !(state.mixedSongBuffer || state.mixedSongDropped);
   const dlFx = document.getElementById('btnDownloadFx');
   if (dlFx) dlFx.disabled = !state.fxSongBuffer;
   if (typeof renderHistoryList === 'function') renderHistoryList();
@@ -268,7 +272,10 @@ function releaseDerivedAudioRefs({ keepVocalMix = false } = {}) {
     state.mixedBufferPreTrim = null;
     state.finalBuffer = null;
     state.finalBufferPreTrim = null;
+    state.mixedPreTrimDropped = false;
+    state.finalPreTrimDropped = false;
   }
+  state.mixedSongDropped = false;
   state.harmonyOnlyBuffer = null;
   state.harmonyOnlyFxBuffer = null;
   state.harmonyProcessedPreTrim = null;
@@ -615,12 +622,13 @@ function currentMixRevisionToken() {
 function mixResultIsCurrent() {
   return state.renderedSourceRevision === state.sourceRevision &&
          state.renderedConfigRevision === state.renderConfigRevision &&
-         !!state.mixedSongBuffer;
+         !!(state.mixedSongBuffer || state.mixedSongDropped);
 }
 function invalidateFxOutputsOnly() {
   stopPlayback();
   state.finalBuffer = null;
   state.finalBufferPreTrim = null;
+  state.finalPreTrimDropped = false;
   state.harmonyOnlyFxBuffer = null;
   state.fxSongBuffer = null;
   state.referenceMatchedBuffer = null;
@@ -628,6 +636,8 @@ function invalidateFxOutputsOnly() {
   state.fxRenderedRevision = -1;
   const dlFx = document.getElementById('btnDownloadFx');
   if (dlFx) dlFx.disabled = true;
+  // Lean mode: the Mix song was let go while the FX song stood in for it.
+  if (state.mixedSongDropped && typeof vmRestoreMixSongSoon === 'function') vmRestoreMixSongSoon();
 }
 function markMixConfigChanged(kind = 'mix') {
   if (typeof vmSpectrumGeneration !== 'undefined') vmSpectrumGeneration++;
@@ -727,7 +737,7 @@ function assertCurrentMixForOutput() {
   if (!mixResultIsCurrent()) {
     throw new Error('現在の設定に対するMIXが未レンダリングです。Mixタブで再レンダリングしてください');
   }
-  validateAudioBufferInvariant(state.mixedSongBuffer, 'MIX結果');
+  validateAudioBufferInvariant(state.mixedSongBuffer || (state.mixedSongDropped ? getLatestSongBuffer() : null), 'MIX結果');
 }
 
 // 重いUI更新の直後に同期的な重い処理(FFT解析、サンプル配列処理等)を続けると、
