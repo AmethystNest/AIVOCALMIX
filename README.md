@@ -126,3 +126,8 @@ Chunk loops used to wait for a frame (`yieldToBrowser()`, requestAnimationFrame 
 
 ## Lighter loading on phones (cache v94)
 `index.html` carried the same 185 KB home mascot image twice as inline data, and `styles/app.css` carried a 227 KB background image that a later stylesheet always overrides (it never appeared on any screen). The mascot is now one cached file, `assets/home-mascot-d472.png` (same image bytes, added to the app shell for offline use), and the unused background declaration is gone: `index.html` 645 KB → 275 KB, `styles/app.css` 259 KB → 32 KB. The page should look the same; this has not been compared on a device.
+
+## Premaster no longer lowers the kept vocal (cache v95)
+For a project with no harmony and no instrumental, the unmastered premaster is the kept vocal buffer itself. At the same sample rate the premaster export passed that buffer straight to the in-place -4 dBTP headroom gain, so every premaster export left the kept vocal quieter, and later renders and exports used the quieter vocal. `vmPremasterAtTargetRate` now copies the buffer in exactly that case (no copy when the mix was freshly built or the rate changes). The premaster WAV is unchanged (`tests/premaster-keeps-vocal.cjs`).
+
+YouTube and premaster exports still allow about 2 minutes on iPhone. Both need the full song built again at export (YouTube with a -1.5 dBTP limiter, premaster with no limiter), which the kept -0.3 dBTP song cannot give without changing the sound, and the build itself is the memory peak.

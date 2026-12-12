@@ -34,7 +34,7 @@ jobs:
                    final-export-memory-regression ios-save-regression ios-wav-preflight-regression \
                    premaster-memory-regression upload-picker-regression wav-integrity-regression \
                    youtube-master-regression limiter-quality limiter-inplace-equivalence \
-                   export-reuse-equivalence; do
+                   export-reuse-equivalence premaster-keeps-vocal; do
             echo "::group::$t"; node "tests/$t.cjs"; echo "::endgroup::"
           done
 
