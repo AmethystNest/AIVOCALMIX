@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>AI Vocal Mix メモリテスト</title>
+<!-- aivm-memory-test-page (marker used to restore the app's offline copy) -->
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 20px; background: #15121c; color: #eee; line-height: 1.6; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  p { margin: 8px 0; font-size: 15px; }
+  button { font-size: 17px; padding: 12px 18px; border-radius: 10px; border: 0; margin: 6px 6px 6px 0; background: #8a6bd6; color: #fff; }
+  button.secondary { background: #3a3448; }
+  button:disabled { opacity: .5; }
+  #now { font-size: 34px; font-weight: 700; margin: 16px 0 4px; }
+  #result { white-space: pre-wrap; background: #221d2c; border-radius: 10px; padding: 12px; font-size: 14px; margin-top: 12px; }
+  .note { color: #b8b0c8; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>AI Vocal Mix メモリテスト</h1>
+<p>このiPhoneで、音声データ用のメモリをどこまで確保できるかを測ります。アプリ本体の設定やデータは変わりません。</p>
+<p class="note">途中でページが落ちて「問題が起きたため再読み込みしました」と出ることがあります。それが限界に達したしるしなので、そのまま結果を見てください。</p>
+<button id="start">測定を始める</button>
+<button id="copy" class="secondary" disabled>結果をコピー</button>
+<button id="reset" class="secondary">記録を消す</button>
+<div id="now"></div>
+<div id="result">まだ測定していません。</div>
+
+<script>
+'use strict';
+(() => {
+  const KEY = 'aivm-memory-test-v1';
+  const STEP_MB = 16;
+  const params = new URLSearchParams(location.search);
+  // ?max=<MB> only shortens the run for automated checks.
+  const MAX_MB = Math.max(STEP_MB, parseInt(params.get('max') || '3072', 10) || 3072);
+  const SR = 44100;
+  // Stereo 32-bit float at 44.1 kHz, as the app keeps songs.
+  const MB_PER_MINUTE = SR * 60 * 2 * 4 / (1024 * 1024);
+
+  const $ = (id) => document.getElementById(id);
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { return null; } };
+  const save = (v) => localStorage.setItem(KEY, JSON.stringify(v));
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Opening any page of this site lets the app's service worker store that
+  // page as the app's offline copy. Put the app's own page back.
+  async function restoreAppOfflineCopy() {
+    if (!('caches' in window)) return;
+    try {
+      const keys = (await caches.keys()).filter((k) => k.startsWith('aivocalmix-main-'));
+      for (const key of keys) {
+        const cache = await caches.open(key);
+        const cached = await cache.match('./index.html');
+        if (!cached) continue;
+        const text = await cached.clone().text();
+        if (!text.includes('aivm-memory-test-page')) continue;
+        const fresh = await fetch('./index.html?restore=' + Date.now(), { cache: 'no-store' });
+        if (!fresh.ok) continue;
+        const body = await fresh.blob();
+        await cache.put('./index.html', new Response(body, { status: fresh.status, statusText: fresh.statusText, headers: fresh.headers }));
+      }
+    } catch (_) { /* best effort; opening the app online also restores it */ }
+  }
+
+  function makeChunk(frames, seed) {
+    // Noise, so the system cannot compress the pages away (real audio does not compress well either).
+    const buf = typeof AudioBuffer === 'function'
+      ? new AudioBuffer({ numberOfChannels: 2, length: frames, sampleRate: SR })
+      : null;
+    const chans = buf ? [buf.getChannelData(0), buf.getChannelData(1)] : [new Float32Array(frames), new Float32Array(frames)];
+    let x = seed >>> 0 || 1;
+    for (const c of chans) {
+      for (let i = 0; i < c.length; i++) {
+        x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+        c[i] = (x >>> 0) / 4294967296 - 0.5;
+      }
+    }
+    return buf || chans;
+  }
+
+  function describe(rec) {
+    const mb = rec.okMB || 0;
+    const lines = [];
+    if (rec.status === 'done') lines.push(`最後まで確保できました: ${mb}MB 以上（テストの上限）`);
+    else if (rec.status === 'error') lines.push(`${mb}MBまで確保、その次で確保に失敗しました（${rec.error || 'エラー'}）`);
+    else if (rec.status === 'running') lines.push(`${mb}MBまで確保したところでページが落ちました`);
+    lines.push(`音声に直すと、ステレオ44.1kHzの曲 約${(mb / MB_PER_MINUTE).toFixed(1)}分ぶん`);
+    lines.push(`測定回: ${rec.run || 1}回目 / ${new Date(rec.at).toLocaleString('ja-JP')}`);
+    lines.push(`ホーム画面から起動: ${rec.standalone ? 'はい' : 'いいえ'}`);
+    lines.push(rec.ua || '');
+    return lines.join('\n');
+  }
+
+  function show(rec) {
+    if (!rec) return;
+    $('now').textContent = `${rec.okMB || 0} MB`;
+    $('result').textContent = describe(rec);
+    $('copy').disabled = false;
+  }
+
+  async function run() {
+    $('start').disabled = true;
+    const prev = load();
+    const rec = {
+      status: 'running', okMB: 0, at: Date.now(), run: ((prev && prev.run) || 0) + 1,
+      standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)),
+      ua: navigator.userAgent
+    };
+    save(rec);
+    const held = [];
+    const frames = STEP_MB * 1024 * 1024 / 8;
+    try {
+      while (rec.okMB + STEP_MB <= MAX_MB) {
+        held.push(makeChunk(frames, held.length + 1));
+        rec.okMB += STEP_MB;
+        save(rec);
+        $('now').textContent = `${rec.okMB} MB`;
+        // Let the storage write leave this page before the next allocation.
+        await pause(40);
+      }
+      rec.status = 'done';
+    } catch (e) {
+      rec.status = 'error';
+      rec.error = (e && e.name) || String(e);
+    }
+    held.length = 0;
+    save(rec);
+    show(rec);
+    $('start').disabled = false;
+    $('start').textContent = 'もう一度測る';
+    await restoreAppOfflineCopy();
+  }
+
+  $('start').addEventListener('click', run);
+  $('copy').addEventListener('click', async () => {
+    const rec = load();
+    if (!rec) return;
+    const text = 'AI Vocal Mix メモリテスト\n' + describe(rec);
+    try { await navigator.clipboard.writeText(text); $('copy').textContent = 'コピーしました'; }
+    catch (_) { $('copy').textContent = 'コピーできませんでした（長押しで選んでください）'; }
+  });
+  $('reset').addEventListener('click', () => {
+    localStorage.removeItem(KEY);
+    $('now').textContent = '';
+    $('result').textContent = 'まだ測定していません。';
+    $('copy').disabled = true;
+    $('start').textContent = '測定を始める';
+  });
+
+  const rec = load();
+  if (rec) {
+    if (rec.status === 'running') { $('start').textContent = 'もう一度測る'; }
+    show(rec);
+  }
+  // The service worker stores this page a moment after it loads, so restore after that too.
+  restoreAppOfflineCopy();
+  setTimeout(restoreAppOfflineCopy, 3000);
+})();
+</script>
+</body>
+</html>

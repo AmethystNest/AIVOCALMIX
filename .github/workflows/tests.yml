@@ -39,7 +39,8 @@ jobs:
 
   browser:
     name: Browser tests (${{ matrix.browser }})
-    runs-on: ubuntu-latest
+    # Playwright 1.56 does not support ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -81,6 +82,8 @@ jobs:
         run: node tests/unexpected-error-notice.cjs
       - name: Install prompt (Android)
         run: node tests/install-prompt.cjs
+      - name: iPhone memory test page
+        run: node tests/memory-test-page.cjs
       - name: Audio session (silent switch)
         run: node tests/audio-session.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
