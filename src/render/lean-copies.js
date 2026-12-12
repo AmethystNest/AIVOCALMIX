@@ -32,11 +32,16 @@ function vmLeanKeptCopies() {
 async function vmRenderMixVocalPreTrim(sr) {
   const vocal = state.vocalBuffer;
   if (!vocal || !state.chain) throw new Error('先にMixタブでレンダリングしてください');
-  const plan = planMixVocalRender(vocal, state.chain);
   const vocalL = vocal.getChannelData(0);
   const vocalR = vocal.numberOfChannels > 1 ? vocal.getChannelData(1) : vocalL;
+  // The render marks chain steps it has already applied (the precision
+  // de-esser and compressor, in WeakSets keyed by the step object) and a
+  // second render of the same objects skips or swaps those steps. The Mix
+  // button renders a freshly decided chain, so this renders fresh copies.
+  const chain = state.chain.map((step) => ({ ...step }));
+  const plan = planMixVocalRender(vocal, chain);
   const rendered = await vmWithReverbImpulseTape(state.mixReverbTape, true,
-    () => renderMixVocal(vocalL, vocalR, sr, state.chain, plan, () => {}));
+    () => renderMixVocal(vocalL, vocalR, sr, chain, plan, () => {}));
   return await applySafetyLimiterIfNeeded(rendered, -0.1);
 }
 

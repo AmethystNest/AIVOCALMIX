@@ -19,6 +19,10 @@ const { chromium, webkit } = require('playwright');
 const { syntheticInputs, syntheticHarmony } = require('./baseline-metrics.cjs');
 const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
 const VARIATION_MARGIN_DB = 3;
+// Float rounding inside the engine (Chromium varies around -150 dBFS between
+// two identical renders) is allowed below this level, above 24-bit
+// resolution's -144 dBFS but inaudible, and far under the -26 dBFS a new reverb draw gives.
+const ROUNDING_FLOOR_DB = -120;
 
 async function runCase(browser, name, inputs) {
   const page = await browser.newPage();
@@ -51,9 +55,25 @@ async function runCase(browser, name, inputs) {
     await page.waitForFunction(() => !document.querySelector('#btnAnalyze').disabled, null, { timeout: 60000 });
     await page.locator('#btnAnalyze').click();
     await page.waitForFunction(() => document.body.dataset.screen === 'analysis' && !state.isAnalyzing, null, { timeout: 180000 });
+    if (inputs.forceMixReverb) {
+      // The synthetic vocal is not dry enough for the automatic reverb, so
+      // one is added (before the limiter) to put the Mix reverb on the tape.
+      await page.evaluate(() => {
+        const decide = decideChain;
+        decideChain = (analysis, rel, rules) => {
+          const chain = decide(analysis, rel, rules);
+          if (!chain.some((s) => s.name === 'reverb')) {
+            const at = chain.findIndex((s) => s.name === 'limiter');
+            const step = { name: 'reverb', params: { ...rules.reverbForDrySource.reverb }, reason: 'test' };
+            chain.splice(at < 0 ? chain.length : at, 0, step);
+          }
+          return chain;
+        };
+      });
+    }
 
-    await page.evaluate(() => {
-      window.__lean = { saved: {}, rows: [], fails: [] };
+    await page.evaluate((expectMixReverb) => {
+      window.__lean = { saved: {}, rows: [], fails: [], expectMixReverb };
       window.__lean.copy = (buf) => {
         if (!buf) return null;
         const b = new AudioBuffer({ numberOfChannels: buf.numberOfChannels, length: buf.length, sampleRate: buf.sampleRate });
@@ -77,7 +97,7 @@ async function runCase(browser, name, inputs) {
           'harmonyOnlyBuffer', 'harmonyOnlyFxBuffer', 'mixedSongBuffer', 'fxSongBuffer', 'beforeBuffer'].forEach((k) => add(state[k]));
         return { bytes, songBytes: (state.vocalBuffer.length * 2 * 4) };
       };
-    });
+    }, !!inputs.forceMixReverb);
 
     const click = (id) => page.evaluate((id) => document.getElementById(id).click(), id);
     const idle = () => page.waitForFunction(() => !state.isRendering, null, { timeout: 300000, polling: 100 });
@@ -122,6 +142,7 @@ async function runCase(browser, name, inputs) {
         s.final2 = L.copy(state.finalBuffer); s.fxSong2 = L.copy(state.fxSongBuffer);
         s.mixSongForDownload = L.copy(state.mixedSongBuffer || await vmMixSongForDownload());
         s.finalAfterDownload = state.finalBuffer === null ? 'null' : 'kept';
+        s.mixTape = state.mixReverbTape; s.fxTape = state.fxReverbTape;
         s.tapes = { mix: state.mixReverbTape ? state.mixReverbTape.items.length : null, fx: state.fxReverbTape ? state.fxReverbTape.items.length : null,
           mixMisses: state.mixReverbTape ? state.mixReverbTape.lastReplayMisses : null, fxMisses: state.fxReverbTape ? state.fxReverbTape.lastReplayMisses : null };
         markFxConfigChanged();
@@ -134,15 +155,23 @@ async function runCase(browser, name, inputs) {
     await pass('usual');
     await pass('lean');
 
-    const report = await page.evaluate(async (VARIATION_MARGIN_DB) => {
+    const report = await page.evaluate(async ([VARIATION_MARGIN_DB, ROUNDING_FLOOR_DB]) => {
       const L = window.__lean, u = L.saved.usual, l = L.saved.lean;
       const out = { checks: {}, flags: {}, fails: [], varies: false };
       // Does the engine itself vary between two renders with the same
       // impulses (the lean pass's kept ones)? Mix vocal and FX vocal.
       const sr = state.vocalBuffer.sampleRate;
-      const mixA = await vmRenderMixVocalPreTrim(sr), mixB = await vmRenderMixVocalPreTrim(sr);
-      const fxA = await vmWithReverbImpulseTape(state.fxReverbTape, true, () => renderFx(state.mixedBuffer, sr, () => false));
-      const fxB = await vmWithReverbImpulseTape(state.fxReverbTape, true, () => renderFx(state.mixedBuffer, sr, () => false));
+      // (The FX change at the end of the pass let go of the FX tape in state,
+      // so the pass's own copies of both tapes are used.)
+      const mixRender = () => {
+        const chain = state.chain.map((step) => ({ ...step }));
+        const plan = planMixVocalRender(state.vocalBuffer, chain);
+        const v = state.vocalBuffer, vl = v.getChannelData(0), vr = v.numberOfChannels > 1 ? v.getChannelData(1) : vl;
+        return vmWithReverbImpulseTape(l.mixTape, true, () => renderMixVocal(vl, vr, sr, chain, plan, () => {}));
+      };
+      const fxRender = () => vmWithReverbImpulseTape(l.fxTape, true, () => renderFx(state.mixedBuffer, sr, () => false));
+      const mixA = await mixRender(), mixB = await mixRender();
+      const fxA = await fxRender(), fxB = await fxRender();
       out.engineVariation = { mix: L.compare(mixA, mixB), fx: L.compare(fxA, fxB) };
       out.varies = out.engineVariation.mix.diff !== 0 || out.engineVariation.fx.diff !== 0;
       const pairs = {
@@ -164,7 +193,8 @@ async function runCase(browser, name, inputs) {
         const c = L.compare(x, y);
         out.checks[k] = c;
         const exact = c.diff === 0;
-        const withinVariation = !alwaysExact.has(k) && out.varies && c.diff > 0 && c.maxDb != null && c.maxDb <= worst + VARIATION_MARGIN_DB;
+        const bound = Math.max(ROUNDING_FLOOR_DB, out.varies ? worst + VARIATION_MARGIN_DB : -Infinity);
+        const withinVariation = !alwaysExact.has(k) && c.diff > 0 && c.maxDb != null && c.maxDb <= bound;
         if (!exact && !withinVariation) out.fails.push(k);
       }
       out.tapes = { usual: u.tapes, lean: l.tapes };
@@ -172,6 +202,7 @@ async function runCase(browser, name, inputs) {
       if (l.tapes.fx == null || l.tapes.mix == null) out.fails.push('lean should keep the reverb tapes');
       if (l.tapes.fxMisses) out.fails.push('lean FX replay missed impulses');
       if (l.tapes.mixMisses) out.fails.push('lean Mix replay missed impulses');
+      if (window.__lean.expectMixReverb && !(l.tapes.mix > 0)) out.fails.push('the Mix chain should have a reverb on its tape');
       out.flags = {
         usual: { mixPreTrimKept: u.mixPreTrimKept, afterFx: u.afterFx, finalAfterDownload: u.finalAfterDownload, latestIsMixSong: u.latestIsMixSong },
         lean: { mixPreTrimKept: l.mixPreTrimKept, mixPreTrimDropped: l.mixPreTrimDropped, mixTrimmed: l.mixTrimmed, afterFx: l.afterFx, finalAfterDownload: l.finalAfterDownload, latestIsMixSong: l.latestIsMixSong },
@@ -187,7 +218,7 @@ async function runCase(browser, name, inputs) {
       const s = u.afterFx.kept.songBytes;
       out.keptAfterFx = { usualSongs: +(u.afterFx.kept.bytes / s).toFixed(2), leanSongs: +(l.afterFx.kept.bytes / s).toFixed(2) };
       return out;
-    }, VARIATION_MARGIN_DB);
+    }, [VARIATION_MARGIN_DB, ROUNDING_FLOOR_DB]);
     if (errors.length) report.fails.push('page errors: ' + errors.join(' | '));
     return { name, ...report };
   } finally {
@@ -203,7 +234,7 @@ async function runCase(browser, name, inputs) {
     const p48 = syntheticInputs(48000, 14, { vocalGain: 1.6, instGain: 1.4 });
     results.push(await runCase(browser, '48k vocal+inst', { vocal: p48.vocal, inst: p48.inst }));
     const p44 = syntheticInputs(44100, 12, { vocalGain: 1.6, instGain: 1.4 });
-    results.push(await runCase(browser, '44.1k vocal+inst+harmony', { vocal: p44.vocal, inst: p44.inst, harmony: syntheticHarmony(44100, 12) }));
+    results.push(await runCase(browser, '44.1k vocal+inst+harmony', { vocal: p44.vocal, inst: p44.inst, harmony: syntheticHarmony(44100, 12), forceMixReverb: true }));
   } finally {
     await browser.close();
   }
