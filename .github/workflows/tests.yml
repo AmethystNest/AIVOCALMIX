@@ -85,6 +85,8 @@ jobs:
         run: node tests/install-prompt.cjs
       - name: Audio session (silent switch)
         run: node tests/audio-session.cjs
+      - name: Segment seam measurement (prints differences only)
+        run: node tests/segment-seam-measurement.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
         if: matrix.browser == 'chromium'
         run: node tests/baseline-metrics.cjs --check docs/baseline/chromium.json
