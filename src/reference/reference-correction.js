@@ -36,13 +36,19 @@ async function applyReferenceCorrection(source, correction) {
   return { rendered: await offlineCtx.startRendering(), applied };
 }
 
-// Working memory for one correction pass: the corrected buffer plus the
-// limiter's copy (v1 renders through an OfflineAudioContext, v2 convolves in
-// JS into one output buffer). Throws before rendering when it would exceed the
-// device's export memory limit (same guard as the apply button).
-function validateReferenceCorrectionMemory(source, correction) {
+// Working memory for one correction pass: the corrected buffer (v1 renders
+// through an OfflineAudioContext, v2 convolves in JS into one output buffer).
+// The limiter after it writes into that buffer, so it adds no copy; the v2
+// FFT blocks are small and fall under the margin. The source song is already
+// in memory. Throws before rendering when it would exceed the device's export
+// memory limit (same guard as the apply button).
+function estimateReferenceCorrectionMemory(source) {
   const sourceBytes = source.length * source.numberOfChannels * 4;
-  const workingBytes = sourceBytes * 2;
+  return { workingBytes: Math.ceil(sourceBytes * 1.15), sourceBytes };
+}
+
+function validateReferenceCorrectionMemory(source, correction) {
+  const { workingBytes } = estimateReferenceCorrectionMemory(source);
   const limit = getWavExportMemoryLimit();
   if (workingBytes > limit) {
     throw new Error(
