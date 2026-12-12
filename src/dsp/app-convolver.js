@@ -21,8 +21,10 @@
 const VM_APP_CONVOLVER_BLOCK = 16384;
 
 function vmConvolverNormalizationScale(channels, sampleRate) {
-  // Web Audio spec, "ConvolverNode: normalization".
-  const GainCalibration = 0.00125;
+  // Web Audio spec, "ConvolverNode: normalization". Chromium and WebKit use
+  // -58 dB (0.0012589...), not the rounded 0.00125; measured gain ratio
+  // 1.00715 before this was matched.
+  const GainCalibration = Math.pow(10, -58 * 0.05);
   const GainCalibrationSampleRate = 44100;
   const MinPower = 0.000125;
   let power = 0;
