@@ -116,21 +116,34 @@ async function renderHarmonyMonoGraph(sr, chain, sourceFrames, totalFrames, fill
 // 異なるHaas遅延で対称に位相分散させる設計に変更した。両チャンネルとも
 // dry+wetを織り交ぜることで、左右どちらからも包まれるような質感になる。
 async function renderHarmonyStereoWiden(monoSamples, sr, width, doublerBehind, inputGainLin = 1) {
+  // Processed Harmony from the split render sits in a mono AudioBuffer, which
+  // the graph can play as is (Preview's volume changes widen it again).
+  const kept = typeof VM_SPLIT_HARMONY_SOURCES !== 'undefined' && VM_SPLIT_HARMONY_SOURCES
+    ? VM_SPLIT_HARMONY_SOURCES.get(monoSamples) : null;
   const rendered = await renderHarmonyWidenGraph(
     sr, width, doublerBehind, inputGainLin,
     monoSamples.length, monoSamples.length + Math.floor(sr * 0.08),
-    (buf) => buf.copyToChannel(monoSamples, 0)
+    kept || ((buf) => buf.copyToChannel(monoSamples, 0))
   );
   const safeRendered = await applySafetyLimiterIfNeeded(rendered, -0.1);
   if (VM_RENDER_DEBUG) console.log('[renderHarmonyStereoWiden] harmony単体:', measureLevels(safeRendered));
   return safeRendered;
 }
 
-// The widening graph alone (the split Harmony render renders it piece by piece).
+// The widening graph alone (the split Harmony render uses it without the copies).
 async function renderHarmonyWidenGraph(sr, width, doublerBehind, inputGainLin, sourceFrames, totalFrames, fillSource) {
   const offlineCtx = new OfflineAudioContext(2, totalFrames, sr);
-  const srcBuffer = offlineCtx.createBuffer(1, sourceFrames, sr);
-  await fillSource(srcBuffer);
+  // fillSource may be a mono AudioBuffer of exactly sourceFrames at `sr`
+  // (the split Harmony render keeps its processed Harmony in one): it is then
+  // played as is, the same samples without a full-length copy.
+  let srcBuffer;
+  if (fillSource && typeof fillSource.getChannelData === 'function' && fillSource.numberOfChannels === 1 &&
+      fillSource.length === sourceFrames && fillSource.sampleRate === sr) {
+    srcBuffer = fillSource;
+  } else {
+    srcBuffer = offlineCtx.createBuffer(1, sourceFrames, sr);
+    await fillSource(srcBuffer);
+  }
   const src = offlineCtx.createBufferSource(); src.buffer = srcBuffer;
 
   // D281: Harmony trimを全長Float32Arrayへ焼き込まず、定数GainNodeで適用。

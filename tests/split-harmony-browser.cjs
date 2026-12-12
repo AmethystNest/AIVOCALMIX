@@ -135,10 +135,13 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
           const got = await split(buffer, sr, fresh(c.chain), c.relation, c.trim, settings);
           const t3 = performance.now();
           const cmp = compare(ref, got);
+          // Preview's volume change widens the kept processed Harmony again.
+          const rewiden = await renderHarmonyStereoWiden(got.processed, sr, widen.width, widen.doublerBehind, c.trim);
+          cmp.rewidenDiff = compare(ref, { processed: ref.processed, stereo: rewiden }).stereoDiff;
           const row = { sampleRate: sr, chain: c.label, stereoSource: c.stereo, pieces: sname, frames: n, ...cmp, stats: got.stats,
             refPeak: +peakOf(ref.stereo).toFixed(4), usualSec: +((t1 - t0) / 1000).toFixed(2), splitSec: +((t3 - t2) / 1000).toFixed(2) };
           out.rows.push(row);
-          if (cmp.monoDiff !== 0 || cmp.stereoDiff !== 0) out.fails.push(row);
+          if (cmp.monoDiff !== 0 || cmp.stereoDiff !== 0 || cmp.rewidenDiff !== 0) out.fails.push(row);
         }
       }
     }

@@ -10,11 +10,15 @@
 //   timing shift, the phrase timing, the transient boost and the app reverb
 //   write over it, and the browser-graph parts (EQ, compressor...) are
 //   rendered a few seconds at a time over it, as in the split Mix;
-// - the stereo result of the widening (state.harmonyOnlyBuffer), rendered a
-//   few seconds at a time from the mono buffer, then the same safety limiter
-//   as renderHarmonyStereoWiden, run in place with a lookahead-sized window.
+// - the stereo result of the widening (state.harmonyOnlyBuffer). The mono
+//   buffer is an AudioBuffer, so the widening graph plays it as is (no source
+//   copy) and renders the whole song in one go; the same safety limiter as
+//   renderHarmonyStereoWiden then runs in place with a lookahead-sized window.
+//   (Rendering the widening in pieces would not save memory, and in Chromium
+//   its delays round differently depending on where a piece starts, so pieces
+//   never matched the one-go render.)
 //
-// Exactness. Every step gives the samples of the usual path; the graph
+// Exactness. Every step gives the samples of the usual path; the chain's graph
 // pieces check their seams as in src/render/split-mix.js and a mismatch stops
 // with VM_SPLIT_MIX_MISMATCH (the caller then starts over on the usual path
 // when that fits). tests/split-harmony-browser.cjs checks both results
@@ -90,12 +94,30 @@ function estimateSplitHarmonyPeakMemory(buffer, sr, chain, relation, settings) {
     const conv = vmAppConvolverWorkingBytes([{ block, parts: Math.max(1, Math.ceil(irFrames / block)) }]);
     reverbBytes = Math.max(reverbBytes, conv + irFrames * 4 * 2);
   }
-  // Widening: the stereo result, the mono source and stereo piece; the
-  // limiter's lookahead window and ring are a few kB.
-  const widenBytes = stereoBytes + (seg + maxPre) * 4 * 3;
+  // Widening: the stereo result (the browser renders into it; the mono
+  // buffer is its source as is). The limiter's window and ring are a few kB.
+  const widenBytes = stereoBytes;
   const workingBytes = Math.max(inputBytes, graphBytes, reverbBytes, widenBytes);
   const peakBytes = Math.ceil((monoBytes + workingBytes) * 1.15);
   return { peakBytes, outputBytes: monoBytes + stereoBytes, monoBytes, stereoBytes, workingBytes, frames, processedFrames, widenFrames, sampleRate: sr };
+}
+
+// Processed mono samples -> the mono AudioBuffer that holds them, so the
+// widening can play that buffer without a copy.
+const VM_SPLIT_HARMONY_SOURCES = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+function vmSplitHarmonyMonoSamples(len, sr) {
+  let buf = null;
+  if (typeof AudioBuffer === 'function') {
+    try { buf = new AudioBuffer({ numberOfChannels: 1, length: len, sampleRate: sr }); } catch (e) { buf = null; }
+  }
+  if (!buf && typeof audioCtx !== 'undefined' && audioCtx && typeof audioCtx.createBuffer === 'function') {
+    try { buf = audioCtx.createBuffer(1, len, sr); } catch (e) { buf = null; }
+  }
+  if (!buf || typeof buf.getChannelData !== 'function') return new Float32Array(len);
+  const x = buf.getChannelData(0);
+  if (VM_SPLIT_HARMONY_SOURCES) VM_SPLIT_HARMONY_SOURCES.set(x, buf);
+  return x;
 }
 
 async function vmSplitHarmonyYield(i) {
@@ -247,7 +269,7 @@ async function prepareSplitHarmony(harmonyBuffer, sr, chain, relation) {
   const layout = vmSplitHarmonyLayout(harmonyBuffer, sr, chain);
   let src = await resampleIfNeeded(harmonyBuffer, sr);
   const n = src.length;
-  const out = new Float32Array(n + (layout.processedFrames - layout.frames));
+  const out = vmSplitHarmonyMonoSamples(n + (layout.processedFrames - layout.frames), sr);
   if (src.numberOfChannels === 1) {
     out.set(src.getChannelData(0));
   } else {
@@ -308,27 +330,27 @@ async function renderSplitHarmonyChain(prepared, sr, chain, onProgress) {
   return x;
 }
 
-// Step 3: renderHarmonyStereoWiden from the processed mono samples, piece by
-// piece, then its safety limiter in place. Returns the stereo AudioBuffer.
+// Step 3: renderHarmonyStereoWiden from the processed mono samples: the
+// widening graph in one go with the kept mono AudioBuffer as its source, then
+// its safety limiter in place. Returns the stereo AudioBuffer.
 async function renderSplitHarmonyWiden(monoSamples, sr, width, doublerBehind, inputGainLin, onProgress) {
-  const settings = vmSplitHarmonySettings();
-  const totalFrames = monoSamples.length + Math.floor(sr * VM_SPLIT_HARMONY_WIDEN_TAIL_SEC);
-  const out = vmSplitMixCreateBuffer(totalFrames, sr);
-  const outCh = [out.getChannelData(0), out.getChannelData(1)];
+  const len = monoSamples.length;
   const gain = inputGainLin == null ? 1 : inputGainLin;
-  const st = await vmSplitGraphStage({
-    inCh: [monoSamples], outCh, sr, sourceFrames: monoSamples.length, totalFrames, settings, onProgress,
-    render: (pf, tf, fill) => renderHarmonyWidenGraph(sr, width, doublerBehind, gain, pf, tf, fill),
-  });
-  const stats = globalThis.VM_LAST_SPLIT_HARMONY_STATS || { pieces: 0, retries: 0 };
-  globalThis.VM_LAST_SPLIT_HARMONY_STATS = { pieces: stats.pieces + st.pieces, retries: stats.retries + st.retries };
+  const kept = VM_SPLIT_HARMONY_SOURCES ? VM_SPLIT_HARMONY_SOURCES.get(monoSamples) : null;
+  const source = kept && kept.length === len && kept.sampleRate === sr
+    ? kept
+    : (buf) => buf.copyToChannel(monoSamples, 0);
+  const out = await renderHarmonyWidenGraph(sr, width, doublerBehind, gain, len,
+    len + Math.floor(sr * VM_SPLIT_HARMONY_WIDEN_TAIL_SEC), source);
   // applySafetyLimiterIfNeeded(rendered, -0.1)
   const lim = VM_SPLIT_HARMONY_LIMITER;
   const maxPeak = await measureBufferSamplePeakCooperative(out);
   if (maxPeak > Math.pow(10, lim.ceilingDb / 20)) {
+    const outCh = [out.getChannelData(0), out.getChannelData(1)];
     await vmStreamingLinkedLimiterInPlace(outCh, sr, lim.ceilingDb, lim.lookaheadMs, lim.releaseMs);
   }
-  if (typeof console !== 'undefined') console.log('[split-harmony]', globalThis.VM_LAST_SPLIT_HARMONY_STATS);
+  if (onProgress) onProgress(1);
+  if (typeof console !== 'undefined') console.log('[split-harmony]', globalThis.VM_LAST_SPLIT_HARMONY_STATS, { widenSourceCopied: !kept });
   return out;
 }
 
