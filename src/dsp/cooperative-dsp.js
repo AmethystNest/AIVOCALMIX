@@ -13,49 +13,38 @@ const REVERB_CHARACTERS = {
   plate: { exponent: 1.6, damp: 0.12 },
   hall: { exponent: 1.9, damp: 0.32 },
 };
-// Reverb impulses are random noise, so two renders of the same settings
-// differ in their reverb tails. Lean mode (src/render/lean-copies.js) renders
-// the Mix or FX vocal again for a volume change; it records the impulses of
-// the first render on a tape and plays them back, so the second render gets
-// the same impulses and the same samples. Outside a tape nothing changes.
-let vmReverbImpulseTape = null;
-function vmNewReverbImpulseTape() {
-  return { items: [] };
-}
-async function vmWithReverbImpulseTape(tape, replay, fn) {
-  const prev = vmReverbImpulseTape;
-  vmReverbImpulseTape = tape ? { items: tape.items, replay: !!replay, pos: 0, misses: 0 } : null;
-  const cursor = vmReverbImpulseTape;
-  try {
-    return await fn();
-  } finally {
-    if (cursor && replay) tape.lastReplayMisses = cursor.misses;
-    vmReverbImpulseTape = prev;
+// Reverb impulses are noise. The noise comes from a generator seeded by the
+// impulse's settings (sample rate, decay, pre-delay, channels, character) and
+// a label naming the reverb (Mix vocal, Harmony, FX on the vocal or on the
+// harmony), so the same settings always give the same impulse: rendering
+// again with the same settings gives the same samples, a lean-mode volume
+// change (src/render/lean-copies.js) included. Different labels and the two
+// channels get unrelated noise, as separate Math.random draws did before.
+function vmReverbNoiseSeed(text) {
+  // FNV-1a, 32 bit.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
   }
+  return h >>> 0;
 }
-function vmReverbImpulseFromTape(ctx, key) {
-  const tape = vmReverbImpulseTape;
-  if (!tape || !tape.replay) return null;
-  for (let i = tape.pos; i < tape.items.length; i++) {
-    const item = tape.items[i];
-    if (item.key !== key) continue;
-    tape.pos = i + 1;
-    const impulse = ctx.createBuffer(item.channels.length, item.length, item.sampleRate);
-    item.channels.forEach((data, ch) => impulse.copyToChannel(data, ch));
-    return impulse;
-  }
-  tape.misses++;
-  return null;
+function vmReverbNoise(seed) {
+  // mulberry32: uniform in [0, 1), like Math.random.
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
-async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, character) {
+async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, character, label) {
   numChannels = numChannels || 2;
   const c = REVERB_CHARACTERS[character] || REVERB_CHARACTERS.hall;
   const sr = ctx.sampleRate;
-  const tapeKey = `${sr}|${decaySec}|${predelayMs}|${numChannels}|${character}`;
-  const fromTape = vmReverbImpulseFromTape(ctx, tapeKey);
-  if (fromTape) return fromTape;
-  const recordTape = vmReverbImpulseTape && !vmReverbImpulseTape.replay ? vmReverbImpulseTape : null;
+  const seedText = `${label || ''}|${sr}|${decaySec}|${predelayMs}|${numChannels}|${character}`;
   const predelaySamples = Math.floor((predelayMs / 1000) * sr);
   // L/Rで減衰時間・プリディレイをずらすため、バッファ長は「最も長くなる側」
   // に合わせて確保する(L基準のままだとRの伸ばした分が頭打ちになり、
@@ -73,6 +62,7 @@ async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, charac
     // なく、この違いこそが自然な広がりの手がかりになる。
     // (以前は乱数だけが違い、減衰カーブ・ローパス特性・長さが完全に同一
     // だったため、L/Rの相関が高く広がりが出にくかった)
+    const noise = vmReverbNoise(vmReverbNoiseSeed(`${seedText}|${ch}`));
     const chOffset = ch === 0 ? 0 : 1;
     const decayForCh = decaySec * (1 + chOffset * 0.06);   // Rはわずかに長く残る
     const dampForCh = Math.min(0.95, c.damp * (1 + chOffset * 0.10)); // Rはわずかに高域が鈍る
@@ -81,19 +71,15 @@ async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, charac
       if (i < predelayForCh) { data[i] = 0; continue; }
       const t = (i - predelayForCh) / sr;
       if (t >= decayForCh) { data[i] = 0; continue; }
-      const raw = Math.random() * 2 - 1;
+      const raw = noise() * 2 - 1;
       lp = lp + (raw - lp) * (1 - dampForCh); // 簡易ローパス。dampが大きいほど高域が鈍る(Room向け)
       data[i] = lp * Math.pow(1 - t / decayForCh, c.exponent);
 
       // D224: 長いRoom/Plate IR生成中も定期的にUIへ制御を返す。
-      // 乱数生成順・減衰式・ダンピング式は変更しない。
+      // 減衰式・ダンピング式は変更しない。
       if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
     }
     await yieldToBrowser();
-  }
-  if (recordTape) {
-    recordTape.items.push({ key: tapeKey, sampleRate: sr, length: len,
-      channels: Array.from({ length: numChannels }, (_, ch) => impulse.getChannelData(ch).slice()) });
   }
   return impulse;
 }

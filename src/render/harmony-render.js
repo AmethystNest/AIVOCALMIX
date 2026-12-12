@@ -53,7 +53,7 @@ async function renderHarmonyMonoChainSegment(samples, sr, chain) {
 // The Harmony reverb's impulse for the app convolver (wet level included).
 async function vmHarmonyReverbImpulse(sr, p) {
   const irCtx = new OfflineAudioContext(1, 128, sr);
-  const ir = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.2), p.predelayMs, 1, p.character);
+  const ir = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.2), p.predelayMs, 1, p.character, 'harmony');
   const irData = ir.getChannelData(0);
   return vmPrepareAppImpulse([irData], sr, VM_APP_CONVOLVER_BLOCK, vmConvolverNormalizationScale([irData], sr) * p.mix);
 }
@@ -91,7 +91,7 @@ async function renderHarmonyMonoGraph(sr, chain, sourceFrames, totalFrames, fill
       node = stage2;
     } else if (step.name === 'reverb') {
       const conv = offlineCtx.createConvolver();
-      conv.buffer = await buildReverbImpulse(offlineCtx, Math.max(step.params.decay, 0.2), step.params.predelayMs, 1, step.params.character);
+      conv.buffer = await buildReverbImpulse(offlineCtx, Math.max(step.params.decay, 0.2), step.params.predelayMs, 1, step.params.character, 'harmony');
       const wet = offlineCtx.createGain(); wet.gain.value = step.params.mix;
       const dry = offlineCtx.createGain(); dry.gain.value = 1 - step.params.mix;
       const merge = offlineCtx.createGain();

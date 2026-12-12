@@ -20,9 +20,6 @@ const state = {
   // Lean mode (src/render/lean-copies.js): set when the copy was let go and
   // has to be rendered again or rebuilt when needed.
   mixedPreTrimDropped: false, finalPreTrimDropped: false, mixedSongDropped: false,
-  // Lean mode: the reverb impulses of the Mix vocal render and the FX vocal
-  // render, played back when that render runs again (src/dsp/cooperative-dsp.js).
-  mixReverbTape: null, fxReverbTape: null,
   harmonyOnlyBuffer: null,  // 馴染ませ処理後のハモリ単体(ステレオ、ボーカル/伴奏は含まない)
   harmonyOnlyFxBuffer: null,// ↑にHarmony向けFXを適用した結果(ステレオ、ハモリ単体のまま)
   mixedSongBuffer: null,    // Vocal(+Harmony) + 伴奏(実際に聴く/書き出す曲としてのMIX。Harmonyステムがあれば含む)
@@ -186,7 +183,7 @@ const VM_DERIVED_KEYS = [
   'harmonyProcessedPreTrim','mixedSongBuffer','fxSongBuffer','beforeBuffer',
   'referenceMatch','referenceMatchedBuffer','referenceCorrection','stemReviewCurrentBuffer','stemReviewCurrentLabel',
   'harmonyDiagCurrentBuffer','harmonyDiagCurrentLabel','renderHistory','_harmonyComputed',
-  'mixedPreTrimDropped','finalPreTrimDropped','mixedSongDropped','mixReverbTape','fxReverbTape'
+  'mixedPreTrimDropped','finalPreTrimDropped','mixedSongDropped'
 ];
 function snapshotDerivedState() {
   const snap = {};
@@ -277,8 +274,6 @@ function releaseDerivedAudioRefs({ keepVocalMix = false } = {}) {
     state.finalBufferPreTrim = null;
     state.mixedPreTrimDropped = false;
     state.finalPreTrimDropped = false;
-    state.mixReverbTape = null;
-    state.fxReverbTape = null;
   }
   state.mixedSongDropped = false;
   state.harmonyOnlyBuffer = null;
@@ -634,7 +629,6 @@ function invalidateFxOutputsOnly() {
   state.finalBuffer = null;
   state.finalBufferPreTrim = null;
   state.finalPreTrimDropped = false;
-  state.fxReverbTape = null;
   state.harmonyOnlyFxBuffer = null;
   state.fxSongBuffer = null;
   state.referenceMatchedBuffer = null;

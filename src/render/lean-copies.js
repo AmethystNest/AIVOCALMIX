@@ -17,9 +17,9 @@
 //   - the Mix song is rebuilt when the FX result is invalidated, and built
 //     on demand for the Mix stage download.
 // Every rebuild runs the same functions on the same inputs as the first
-// render. Reverb impulses are random noise, so the impulses of the first
-// Mix and FX vocal renders are kept (a few MB) and played back when they
-// run again; with them the samples are the same (tests/lean-copies-browser.cjs).
+// render, and reverb impulses depend only on their settings
+// (src/dsp/cooperative-dsp.js), so the samples are the same
+// (tests/lean-copies-browser.cjs).
 
 function vmLeanKeptCopies() {
   const forced = typeof globalThis !== 'undefined' ? globalThis.VM_FORCE_LEAN_COPIES : undefined;
@@ -40,8 +40,7 @@ async function vmRenderMixVocalPreTrim(sr) {
   // button renders a freshly decided chain, so this renders fresh copies.
   const chain = state.chain.map((step) => ({ ...step }));
   const plan = planMixVocalRender(vocal, chain);
-  const rendered = await vmWithReverbImpulseTape(state.mixReverbTape, true,
-    () => renderMixVocal(vocalL, vocalR, sr, chain, plan, () => {}));
+  const rendered = await renderMixVocal(vocalL, vocalR, sr, chain, plan, () => {});
   return await applySafetyLimiterIfNeeded(rendered, -0.1);
 }
 
@@ -56,8 +55,7 @@ async function vmFinalPreTrimForVolume(sr, shouldCancel) {
   if (state.finalPreTrimDropped && state.finalBuffer && state.mixedBuffer) {
     // The FX button renders from the Mix vocal (src: btnRenderFx), which
     // has not changed while this FX result is current.
-    return await vmWithReverbImpulseTape(state.fxReverbTape, true,
-      () => renderFx(state.mixedBuffer, sr, shouldCancel));
+    return await renderFx(state.mixedBuffer, sr, shouldCancel, 'fx-vocal');
   }
   return null;
 }

@@ -198,7 +198,7 @@ function throwIfFxCancelled(shouldCancel) {
   }
 }
 
-async function renderFx(sourceBuffer, sr, shouldCancel) {
+async function renderFx(sourceBuffer, sr, shouldCancel, reverbLabel) {
   throwIfFxCancelled(shouldCancel);
   const extra = sr * 2;
   const offlineCtx = new OfflineAudioContext(2, sourceBuffer.length + extra, sr);
@@ -288,7 +288,7 @@ async function renderFx(sourceBuffer, sr, shouldCancel) {
   // reverb (stereo-ish: 同じconvolverをL/Rに)
   if (reverbMix > 0 || hasReverbRegion) {
     const conv = offlineCtx.createConvolver();
-    conv.buffer = await buildReverbImpulse(offlineCtx, Math.max(reverbDecay, 0.2), 15, 1, reverbType);
+    conv.buffer = await buildReverbImpulse(offlineCtx, Math.max(reverbDecay, 0.2), 15, 1, reverbType, reverbLabel || 'fx-vocal');
     const wet = offlineCtx.createGain();
     applyFxParamCurve(wet.gain, regions, 'reverbMix', reverbMix, durationSec, sr);
     fxSrc.connect(conv); conv.connect(wet);

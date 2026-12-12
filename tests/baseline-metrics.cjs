@@ -363,7 +363,13 @@ if (require.main === module) (async () => {
           if (JSON.stringify(expected.harmony.run1.snapshot[k]) !== JSON.stringify(harmonyFirst.snapshot[k])) diffs.push(`harmony.snapshot.${k}`);
         }
       } else console.warn('Baseline has no harmony run; re-record with --write to include it');
-      if (diffs.length) { console.error('Baseline mismatch:', diffs.join(', ')); process.exitCode = 1; }
+      if (diffs.length) {
+        console.error('Baseline mismatch:', diffs.join(', '));
+        // The measured result, so an intended change can be reviewed and
+        // recorded; the check still fails.
+        console.error('BASELINE-JSON-START\n' + json + '\nBASELINE-JSON-END');
+        process.exitCode = 1;
+      }
       else console.log(`Baseline match (${checkFile}): exports ${Object.keys(first.exports).join('/')}, analysis/decision snapshot, with and without harmony`);
     }
   } finally { await browser.close(); }

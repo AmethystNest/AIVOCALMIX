@@ -180,8 +180,8 @@ async function renderChain(sourceSamplesL, sourceSamplesR, sr, chain) {
 // its ConvolverNode normalization and its share of the mix, summed.
 async function vmMixReverbImpulse(sr, p) {
   const irCtx = new OfflineAudioContext(2, 128, sr);
-  const room = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.3) * 3, p.predelayMs, 2, 'room');
-  const plate = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.3) * 2, p.predelayMs, 2, 'plate');
+  const room = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.3) * 3, p.predelayMs, 2, 'room', 'vocal');
+  const plate = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.3) * 2, p.predelayMs, 2, 'plate', 'vocal');
   const channels = (b) => [b.getChannelData(0), b.getChannelData(1)];
   const roomScale = vmConvolverNormalizationScale(channels(room), sr);
   const plateScale = vmConvolverNormalizationScale(channels(plate), sr);
@@ -395,10 +395,10 @@ async function renderChainGraph(sr, chain, sourceFrames, totalFrames, fillSource
       // 「過度にやりすぎない」ことを優先する。
       const p = step.params;
       const roomConv = offlineCtx.createConvolver();
-      roomConv.buffer = await buildReverbImpulse(offlineCtx, Math.max(p.decay, 0.3) * 3, p.predelayMs, 2, 'room');
+      roomConv.buffer = await buildReverbImpulse(offlineCtx, Math.max(p.decay, 0.3) * 3, p.predelayMs, 2, 'room', 'vocal');
       const plateConv = offlineCtx.createConvolver();
       // Plateは少し短めの減衰にして「きらめき」の質感を保ちつつ長く残らないようにする
-      plateConv.buffer = await buildReverbImpulse(offlineCtx, Math.max(p.decay, 0.3) * 2, p.predelayMs, 2, 'plate');
+      plateConv.buffer = await buildReverbImpulse(offlineCtx, Math.max(p.decay, 0.3) * 2, p.predelayMs, 2, 'plate', 'vocal');
 
       function makeReverbCleanupEQ(isPlate) {
         // 低域ハイパス: リバーブの低域は特に濁りの原因になりやすいため、

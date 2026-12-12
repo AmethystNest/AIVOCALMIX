@@ -8,13 +8,12 @@
 // that the copies really were let go, that the Mix song rebuilt after the
 // FX result is invalidated and the one built for the Mix download match the
 // usual Mix song, and prints the memory kept after FX in both modes.
-// Reverb impulses are random noise, so the page's Math.random is replaced by a
-// seeded generator that each pass starts from the same seed: both passes then
-// draw the same impulses for the renders they share, and the lean renders run
-// again for a volume change must replay the kept impulses (any new draw would
-// change the samples). Where the engine itself still varies between two
-// renders with the same impulses, pairs that go through such a render are
-// judged against that measured variation instead of bit for bit.
+// Reverb impulses depend only on their settings (src/dsp/cooperative-dsp.js),
+// so the two passes are compared as they are, with Math.random left alone:
+// the page counts its calls, and no Mix or FX render may draw from it. Where
+// the engine itself still varies between two identical renders, pairs that
+// go through such a render are judged against that measured variation (and
+// float rounding below -120 dBFS) instead of bit for bit.
 const { chromium, webkit } = require('playwright');
 const { syntheticInputs, syntheticHarmony } = require('./baseline-metrics.cjs');
 const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
@@ -30,14 +29,9 @@ async function runCase(browser, name, inputs) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => d.accept());
   await page.addInitScript(() => {
-    let seed = 0x2f6b1a37;
-    Math.random = () => {
-      seed = (seed + 0x6d2b79f5) | 0;
-      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-    window.__seedRandom = (v) => { seed = v | 0; };
+    const random = Math.random;
+    window.__randomCalls = 0;
+    Math.random = () => { window.__randomCalls++; return random(); };
   });
   try {
     await page.goto(baseUrl);
@@ -108,7 +102,7 @@ async function runCase(browser, name, inputs) {
       }, db);
     }
     async function pass(mode) {
-      await page.evaluate((lean) => { globalThis.VM_FORCE_LEAN_COPIES = lean; window.__seedRandom(0x51ed270b); }, mode === 'lean');
+      await page.evaluate((lean) => { globalThis.VM_FORCE_LEAN_COPIES = lean; window.__lean.randomAtStart = window.__randomCalls; }, mode === 'lean');
       await setVolume(0);
       await click('btnRenderMix');
       await page.waitForFunction(() => !state.isRendering && (state.mixedSongBuffer || state.mixedSongDropped), null, { timeout: 300000, polling: 100 });
@@ -142,9 +136,8 @@ async function runCase(browser, name, inputs) {
         s.final2 = L.copy(state.finalBuffer); s.fxSong2 = L.copy(state.fxSongBuffer);
         s.mixSongForDownload = L.copy(state.mixedSongBuffer || await vmMixSongForDownload());
         s.finalAfterDownload = state.finalBuffer === null ? 'null' : 'kept';
-        s.mixTape = state.mixReverbTape; s.fxTape = state.fxReverbTape;
-        s.tapes = { mix: state.mixReverbTape ? state.mixReverbTape.items.length : null, fx: state.fxReverbTape ? state.fxReverbTape.items.length : null,
-          mixMisses: state.mixReverbTape ? state.mixReverbTape.lastReplayMisses : null, fxMisses: state.fxReverbTape ? state.fxReverbTape.lastReplayMisses : null };
+        s.randomCalls = window.__randomCalls - window.__lean.randomAtStart;
+        s.mixHasReverb = state.chain.some((step) => step.name === 'reverb');
         markFxConfigChanged();
         if (typeof vmMixSongRestore !== 'undefined' && vmMixSongRestore) await vmMixSongRestore;
         s.mixSongAfterFxChange = L.copy(state.mixedSongBuffer);
@@ -161,15 +154,13 @@ async function runCase(browser, name, inputs) {
       // Does the engine itself vary between two renders with the same
       // impulses (the lean pass's kept ones)? Mix vocal and FX vocal.
       const sr = state.vocalBuffer.sampleRate;
-      // (The FX change at the end of the pass let go of the FX tape in state,
-      // so the pass's own copies of both tapes are used.)
       const mixRender = () => {
         const chain = state.chain.map((step) => ({ ...step }));
         const plan = planMixVocalRender(state.vocalBuffer, chain);
         const v = state.vocalBuffer, vl = v.getChannelData(0), vr = v.numberOfChannels > 1 ? v.getChannelData(1) : vl;
-        return vmWithReverbImpulseTape(l.mixTape, true, () => renderMixVocal(vl, vr, sr, chain, plan, () => {}));
+        return renderMixVocal(vl, vr, sr, chain, plan, () => {});
       };
-      const fxRender = () => vmWithReverbImpulseTape(l.fxTape, true, () => renderFx(state.mixedBuffer, sr, () => false));
+      const fxRender = () => renderFx(state.mixedBuffer, sr, () => false, 'fx-vocal');
       const mixA = await mixRender(), mixB = await mixRender();
       const fxA = await fxRender(), fxB = await fxRender();
       out.engineVariation = { mix: L.compare(mixA, mixB), fx: L.compare(fxA, fxB) };
@@ -197,12 +188,9 @@ async function runCase(browser, name, inputs) {
         const withinVariation = !alwaysExact.has(k) && c.diff > 0 && c.maxDb != null && c.maxDb <= bound;
         if (!exact && !withinVariation) out.fails.push(k);
       }
-      out.tapes = { usual: u.tapes, lean: l.tapes };
-      if (u.tapes.mix != null || u.tapes.fx != null) out.fails.push('usual should keep no reverb tapes');
-      if (l.tapes.fx == null || l.tapes.mix == null) out.fails.push('lean should keep the reverb tapes');
-      if (l.tapes.fxMisses) out.fails.push('lean FX replay missed impulses');
-      if (l.tapes.mixMisses) out.fails.push('lean Mix replay missed impulses');
-      if (window.__lean.expectMixReverb && !(l.tapes.mix > 0)) out.fails.push('the Mix chain should have a reverb on its tape');
+      out.randomCalls = { usual: u.randomCalls, lean: l.randomCalls };
+      if (u.randomCalls || l.randomCalls) out.fails.push('Mix and FX renders should not draw from Math.random');
+      if (window.__lean.expectMixReverb && !l.mixHasReverb) out.fails.push('the Mix chain should have a reverb');
       out.flags = {
         usual: { mixPreTrimKept: u.mixPreTrimKept, afterFx: u.afterFx, finalAfterDownload: u.finalAfterDownload, latestIsMixSong: u.latestIsMixSong },
         lean: { mixPreTrimKept: l.mixPreTrimKept, mixPreTrimDropped: l.mixPreTrimDropped, mixTrimmed: l.mixTrimmed, afterFx: l.afterFx, finalAfterDownload: l.finalAfterDownload, latestIsMixSong: l.latestIsMixSong },
