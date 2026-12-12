@@ -104,6 +104,43 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         out.rows.push(row);
       }
     }
+    // Harmony part (mono) with its own reverb.
+    {
+      const sr = 44100;
+      const [L] = vocal(sr, 40);
+      const chain = [
+        { name: 'highpass', params: { cutoffHz: 150 } },
+        { name: 'compressor', params: { thresholdDb: -24, ratio: 4, attackMs: 5, releaseMs: 90 } },
+        { name: 'reverb', params: { decay: 1.4, predelayMs: 20, mix: 0.2, character: 'hall' } },
+      ];
+      async function renderH(x, browserReverb) {
+        let s = 555;
+        Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+        globalThis.VM_BROWSER_REVERB = browserReverb;
+        try { return await renderHarmonyMonoChain(x, sr, chain); }
+        finally { Math.random = realRandom; globalThis.VM_BROWSER_REVERB = undefined; }
+      }
+      const mine = await renderH(L, false);
+      const old = await renderH(L, true);
+      const total = mine.length;
+      const one = (b) => [b.getChannelData(0), b.getChannelData(0)];
+      const row = { sampleRate: sr, chain: 'harmony (mono)', vsBrowserReverb: compare(one(old), one(mine), total) };
+      const block = VM_APP_CONVOLVER_BLOCK;
+      const irFrames = Math.ceil(1.4 * 1.06 * sr) + Math.round(sr * 0.01);
+      const runUp = Math.ceil((irFrames + 2 * block + sr) / block) * block;
+      const segLen = block * Math.round(10 * sr / block);
+      const seg = new Float32Array(total);
+      for (let s = 0; s < L.length; s += segLen) {
+        const e = Math.min(L.length, s + segLen);
+        const a = Math.max(0, s - runUp);
+        const part = await renderH(L.subarray(a, e), false);
+        const keepEnd = e === L.length ? total : e;
+        seg.set(part.getChannelData(0).subarray(s - a, keepEnd - a), s);
+      }
+      row.segmentedVsWhole = compare(one(mine), [seg, seg], total);
+      row.runUpSec = +(runUp / sr).toFixed(2);
+      out.rows.push(row);
+    }
     return out;
   });
 

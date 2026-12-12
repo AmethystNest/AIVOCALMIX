@@ -24,10 +24,39 @@ async function renderHarmonyMonoChain(samples, sr, chain) {
   return await renderHarmonyMonoChainSegment(boosted, sr, after);
 }
 
+// When the part has a reverb, the reverb is calculated by the app
+// (src/dsp/app-convolver.js), as in the Mix render: the steps before it are
+// rendered, the reverb is applied, and the remaining steps are rendered from
+// there, all at the length the single graph had. VM_BROWSER_REVERB = true
+// keeps the single graph with ConvolverNode.
 async function renderHarmonyMonoChainSegment(samples, sr, chain) {
-  const offlineCtx = new OfflineAudioContext(1, samples.length + sr, sr);
-  const srcBuffer = offlineCtx.createBuffer(1, samples.length, sr);
-  srcBuffer.copyToChannel(samples, 0);
+  const totalFrames = samples.length + sr;
+  const at = chain.findIndex((s) => s && s.name === 'reverb');
+  const copyIn = (buf) => buf.copyToChannel(samples, 0);
+  if (at === -1 || globalThis.VM_BROWSER_REVERB === true || typeof vmAppConvolveStereoBlocks !== 'function') {
+    return renderHarmonyMonoGraph(sr, chain, samples.length, totalFrames, copyIn);
+  }
+  const held = { before: await renderHarmonyMonoGraph(sr, chain.slice(0, at), samples.length, totalFrames, copyIn) };
+  const p = chain[at].params;
+  const irCtx = new OfflineAudioContext(1, 128, sr);
+  const ir = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.2), p.predelayMs, 1, p.character);
+  const irData = ir.getChannelData(0);
+  const impulse = vmPrepareAppImpulse([irData], sr, VM_APP_CONVOLVER_BLOCK, vmConvolverNormalizationScale([irData], sr) * p.mix);
+  const dryGain = 1 - p.mix;
+  return renderHarmonyMonoGraph(sr, chain.slice(at + 1), totalFrames, totalFrames, async (buf) => {
+    const x = held.before.getChannelData(0);
+    const out = buf.getChannelData(0);
+    await vmAppConvolveStereoBlocks(x, x, [impulse], 0, (q, base, wet, _wetR, count) => {
+      for (let i = 0; i < count; i++) out[base + i] = Math.fround(x[base + i] * dryGain) + wet[i];
+    });
+    held.before = null;
+  });
+}
+
+async function renderHarmonyMonoGraph(sr, chain, sourceFrames, totalFrames, fillSource) {
+  const offlineCtx = new OfflineAudioContext(1, totalFrames, sr);
+  const srcBuffer = offlineCtx.createBuffer(1, sourceFrames, sr);
+  await fillSource(srcBuffer);
   const src = offlineCtx.createBufferSource();
   src.buffer = srcBuffer;
   let node = src;
