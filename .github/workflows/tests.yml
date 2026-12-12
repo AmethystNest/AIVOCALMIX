@@ -95,4 +95,4 @@ jobs:
         run: node tests/segmented-export-browser.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
         if: matrix.browser == 'chromium'
-        run: node tests/baseline-metrics.cjs --write /tmp/baseline.json && echo BASELINE-JSON-START && cat /tmp/baseline.json && echo BASELINE-JSON-END
+        run: node tests/baseline-metrics.cjs --check docs/baseline/chromium.json
