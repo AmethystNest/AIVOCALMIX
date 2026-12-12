@@ -92,10 +92,18 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
           if (!best || c.maxDiff < best.c.maxDiff) best = { off, c };
         }
         const at0 = compare(ref, mine, 0);
+        // Best single gain from ours to theirs, and what is left after it.
+        let num = 0, den = 0;
+        for (let ch = 0; ch < 2; ch++) for (let i = 0; i < L.length; i++) { num += ref[ch][i] * mine[ch][i]; den += mine[ch][i] * mine[ch][i]; }
+        const gain = num / den;
+        let resid = 0;
+        for (let ch = 0; ch < 2; ch++) for (let i = 0; i < L.length; i++) resid = Math.max(resid, Math.abs(ref[ch][i] - gain * mine[ch][i]));
+        // Same comparison per channel, to see whether only one side differs.
+        const perCh = [0, 1].map((ch) => { let n2 = 0, d2 = 0; for (let i = 0; i < L.length; i++) { n2 += ref[ch][i] * mine[ch][i]; d2 += mine[ch][i] * mine[ch][i]; } return +(n2 / d2).toFixed(6); });
         out.rows.push({
           sampleRate: sr, impulse: `${character} ${(+decay).toFixed(1)} s`,
           maxDiffDb: db(at0.maxDiff), belowReverbPeakDb: at0.maxDiff > 0 ? +(20 * Math.log10(at0.peak / at0.maxDiff)).toFixed(1) : null,
-          reverbPeakDb: db(at0.peak), bestOffset: best.off, changed16bit: at0.q16, changed24bit: at0.q24,
+          reverbPeakDb: db(at0.peak), bestOffset: best.off, bestGain: +gain.toFixed(6), gainPerChannel: perCh, maxDiffAfterGainDb: db(resid), changed16bit: at0.q16, changed24bit: at0.q24,
         });
       }
     }
