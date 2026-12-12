@@ -13,10 +13,49 @@ const REVERB_CHARACTERS = {
   plate: { exponent: 1.6, damp: 0.12 },
   hall: { exponent: 1.9, damp: 0.32 },
 };
+// Reverb impulses are random noise, so two renders of the same settings
+// differ in their reverb tails. Lean mode (src/render/lean-copies.js) renders
+// the Mix or FX vocal again for a volume change; it records the impulses of
+// the first render on a tape and plays them back, so the second render gets
+// the same impulses and the same samples. Outside a tape nothing changes.
+let vmReverbImpulseTape = null;
+function vmNewReverbImpulseTape() {
+  return { items: [] };
+}
+async function vmWithReverbImpulseTape(tape, replay, fn) {
+  const prev = vmReverbImpulseTape;
+  vmReverbImpulseTape = tape ? { items: tape.items, replay: !!replay, pos: 0, misses: 0 } : null;
+  const cursor = vmReverbImpulseTape;
+  try {
+    return await fn();
+  } finally {
+    if (cursor && replay) tape.lastReplayMisses = cursor.misses;
+    vmReverbImpulseTape = prev;
+  }
+}
+function vmReverbImpulseFromTape(ctx, key) {
+  const tape = vmReverbImpulseTape;
+  if (!tape || !tape.replay) return null;
+  for (let i = tape.pos; i < tape.items.length; i++) {
+    const item = tape.items[i];
+    if (item.key !== key) continue;
+    tape.pos = i + 1;
+    const impulse = ctx.createBuffer(item.channels.length, item.length, item.sampleRate);
+    item.channels.forEach((data, ch) => impulse.copyToChannel(data, ch));
+    return impulse;
+  }
+  tape.misses++;
+  return null;
+}
+
 async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, character) {
   numChannels = numChannels || 2;
   const c = REVERB_CHARACTERS[character] || REVERB_CHARACTERS.hall;
   const sr = ctx.sampleRate;
+  const tapeKey = `${sr}|${decaySec}|${predelayMs}|${numChannels}|${character}`;
+  const fromTape = vmReverbImpulseFromTape(ctx, tapeKey);
+  if (fromTape) return fromTape;
+  const recordTape = vmReverbImpulseTape && !vmReverbImpulseTape.replay ? vmReverbImpulseTape : null;
   const predelaySamples = Math.floor((predelayMs / 1000) * sr);
   // L/Rで減衰時間・プリディレイをずらすため、バッファ長は「最も長くなる側」
   // に合わせて確保する(L基準のままだとRの伸ばした分が頭打ちになり、
@@ -51,6 +90,10 @@ async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, charac
       if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
     }
     await yieldToBrowser();
+  }
+  if (recordTape) {
+    recordTape.items.push({ key: tapeKey, sampleRate: sr, length: len,
+      channels: Array.from({ length: numChannels }, (_, ch) => impulse.getChannelData(ch).slice()) });
   }
   return impulse;
 }

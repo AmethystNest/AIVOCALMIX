@@ -2893,7 +2893,11 @@ document.getElementById('btnRenderMix').addEventListener('click', withRenderGuar
     const prepSteps = Math.max(1, state.chain.filter((s) =>
       ['gainRider','sibilanceAwareExciter','clipRepair','reverbTailGate','expander','clickReduction','dynamicEQ','breathControl'].includes(s.name)
     ).length);
-    state.mixedBuffer = await renderMixVocal(vocalL, vocalR, sr, state.chain, mixPlan, () => {
+    // Lean mode keeps the reverb impulses so a later volume change can render
+    // this Mix vocal again with the same samples (src/render/lean-copies.js).
+    const mixReverbTape = vmLeanKeptCopies() ? vmNewReverbImpulseTape() : null;
+    state.mixReverbTape = null;
+    state.mixedBuffer = await vmWithReverbImpulseTape(mixReverbTape, false, () => renderMixVocal(vocalL, vocalR, sr, state.chain, mixPlan, () => {
       prepDone++;
       const p = Math.min(14, 2 + (prepDone / prepSteps) * 12);
       const fill = document.getElementById('mixProgressFill');
@@ -2901,7 +2905,8 @@ document.getElementById('btnRenderMix').addEventListener('click', withRenderGuar
       if (fill) fill.style.width = p + '%';
       if (st) st.percent = p;
       refreshTaskProgressMeta('mix');
-    });
+    }));
+    state.mixReverbTape = mixReverbTape;
     // renderChain内の'limiter'ステップはWebAudioのDynamicsCompressorNode
     // (反応型・先読みなし)によるもので、最終的な曲全体に使っている
     // 先読みリミッターほど頑丈ではない。ロックプリセット(最大+9dBの音量
@@ -2918,7 +2923,7 @@ document.getElementById('btnRenderMix').addEventListener('click', withRenderGuar
     // The FX pre-trim copy belongs to the old Mix vocal as well; without
     // clearing it, renderHarmonyStem below rebuilt finalBuffer from it.
     state.finalBuffer = null; state.fxSongBuffer = null;
-    state.finalBufferPreTrim = null; state.finalPreTrimDropped = false;
+    state.finalBufferPreTrim = null; state.finalPreTrimDropped = false; state.fxReverbTape = null;
     state.mixedPreTrimDropped = false; state.mixedSongDropped = false;
 
     // ハモリステムがあれば、同じボタンでまとめてレンダリングする
@@ -3691,7 +3696,10 @@ document.getElementById('btnRenderFx').addEventListener('click', withRenderGuard
     } else {
       const base = state.mixedBuffer || state.vocalBuffer;
       await taskProgressUpdate('fx', 25, 'VocalにFXを適用中');
-      state.finalBuffer = await runVMStage('FX', 'Vocal FX', () => renderFx(base, sr, fxRenderStale));
+      const fxReverbTape = vmLeanKeptCopies() ? vmNewReverbImpulseTape() : null;
+      state.fxReverbTape = null;
+      state.finalBuffer = await runVMStage('FX', 'Vocal FX', () => vmWithReverbImpulseTape(fxReverbTape, false, () => renderFx(base, sr, fxRenderStale)));
+      state.fxReverbTape = fxReverbTape;
       await taskProgressUpdate('fx', 60, 'Vocal音量を最終補正中');
       state.finalBufferPreTrim = state.finalBuffer;
       state.finalBuffer = await runVMStage('FX', 'Vocal最終音量', () => finalizeVocalLevelAgainstInstrumental(state.finalBuffer, sr, state.vocalManualTrimDb));

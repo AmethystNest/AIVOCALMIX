@@ -8,20 +8,33 @@
 // that the copies really were let go, that the Mix song rebuilt after the
 // FX result is invalidated and the one built for the Mix download match the
 // usual Mix song, and prints the memory kept after FX in both modes.
-// Where the browser's own FX render varies between two identical renders
-// (seen in Chromium for graphs with delays), the FX vocal rendered again may
-// differ within that variation; WebKit (the iPhone engine) must match bit for
-// bit.
+// Reverb impulses are random noise, so the page's Math.random is replaced by a
+// seeded generator that each pass starts from the same seed: both passes then
+// draw the same impulses for the renders they share, and the lean renders run
+// again for a volume change must replay the kept impulses (any new draw would
+// change the samples). Where the engine itself still varies between two
+// renders with the same impulses, pairs that go through such a render are
+// judged against that measured variation instead of bit for bit.
 const { chromium, webkit } = require('playwright');
 const { syntheticInputs, syntheticHarmony } = require('./baseline-metrics.cjs');
 const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
-const VARIES_BOUND_DB = -60;
+const VARIATION_MARGIN_DB = 3;
 
 async function runCase(browser, name, inputs) {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => d.accept());
+  await page.addInitScript(() => {
+    let seed = 0x2f6b1a37;
+    Math.random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    window.__seedRandom = (v) => { seed = v | 0; };
+  });
   try {
     await page.goto(baseUrl);
     await page.waitForFunction(async () => {
@@ -75,7 +88,7 @@ async function runCase(browser, name, inputs) {
       }, db);
     }
     async function pass(mode) {
-      await page.evaluate((lean) => { globalThis.VM_FORCE_LEAN_COPIES = lean; }, mode === 'lean');
+      await page.evaluate((lean) => { globalThis.VM_FORCE_LEAN_COPIES = lean; window.__seedRandom(0x51ed270b); }, mode === 'lean');
       await setVolume(0);
       await click('btnRenderMix');
       await page.waitForFunction(() => !state.isRendering && (state.mixedSongBuffer || state.mixedSongDropped), null, { timeout: 300000, polling: 100 });
@@ -109,6 +122,8 @@ async function runCase(browser, name, inputs) {
         s.final2 = L.copy(state.finalBuffer); s.fxSong2 = L.copy(state.fxSongBuffer);
         s.mixSongForDownload = L.copy(state.mixedSongBuffer || await vmMixSongForDownload());
         s.finalAfterDownload = state.finalBuffer === null ? 'null' : 'kept';
+        s.tapes = { mix: state.mixReverbTape ? state.mixReverbTape.items.length : null, fx: state.fxReverbTape ? state.fxReverbTape.items.length : null,
+          mixMisses: state.mixReverbTape ? state.mixReverbTape.lastReplayMisses : null, fxMisses: state.fxReverbTape ? state.fxReverbTape.lastReplayMisses : null };
         markFxConfigChanged();
         if (typeof vmMixSongRestore !== 'undefined' && vmMixSongRestore) await vmMixSongRestore;
         s.mixSongAfterFxChange = L.copy(state.mixedSongBuffer);
@@ -119,16 +134,17 @@ async function runCase(browser, name, inputs) {
     await pass('usual');
     await pass('lean');
 
-    const report = await page.evaluate(async () => {
+    const report = await page.evaluate(async (VARIATION_MARGIN_DB) => {
       const L = window.__lean, u = L.saved.usual, l = L.saved.lean;
       const out = { checks: {}, flags: {}, fails: [], varies: false };
-      // Does the engine's own FX render vary between two identical renders?
+      // Does the engine itself vary between two renders with the same
+      // impulses (the lean pass's kept ones)? Mix vocal and FX vocal.
       const sr = state.vocalBuffer.sampleRate;
-      const a = await renderFx(state.mixedBuffer, sr, () => false);
-      const b = await renderFx(state.mixedBuffer, sr, () => false);
-      const fxVar = L.compare(a, b);
-      out.fxEngineVariation = fxVar;
-      out.varies = fxVar.diff !== 0;
+      const mixA = await vmRenderMixVocalPreTrim(sr), mixB = await vmRenderMixVocalPreTrim(sr);
+      const fxA = await vmWithReverbImpulseTape(state.fxReverbTape, true, () => renderFx(state.mixedBuffer, sr, () => false));
+      const fxB = await vmWithReverbImpulseTape(state.fxReverbTape, true, () => renderFx(state.mixedBuffer, sr, () => false));
+      out.engineVariation = { mix: L.compare(mixA, mixB), fx: L.compare(fxA, fxB) };
+      out.varies = out.engineVariation.mix.diff !== 0 || out.engineVariation.fx.diff !== 0;
       const pairs = {
         mixed1: [u.mixed1, l.mixed1], mixSong1: [u.mixSong1, l.mixSong1],
         mixed2: [u.mixed2, l.mixed2], mixSong2: [u.mixSong2, l.mixSong2],
@@ -136,17 +152,26 @@ async function runCase(browser, name, inputs) {
         final2: [u.final2, l.final2], fxSong2: [u.fxSong2, l.fxSong2],
         mixSongForDownload: [u.mixSong2, l.mixSongForDownload],
         mixSongAfterFxChange: [u.mixSong2, l.mixSongAfterFxChange],
+        leanDownloadIsMixSong: [l.mixSong2, l.mixSongForDownload],
+        leanRestoreIsMixSong: [l.mixSong2, l.mixSongAfterFxChange],
         usualDownloadIsMixSong: [u.mixSong2, u.mixSongForDownload],
       };
-      // Steps that render FX again in lean mode may carry the engine's variation.
-      const fxRerendered = new Set(['final2', 'fxSong2']);
+      // Rebuilt from kept buffers only: always bit for bit.
+      const alwaysExact = new Set(['leanDownloadIsMixSong', 'leanRestoreIsMixSong', 'usualDownloadIsMixSong']);
+      const ev = out.engineVariation;
+      const worst = Math.max(...[ev.mix, ev.fx].filter((c) => c.diff > 0 && c.maxDb != null).map((c) => c.maxDb), -Infinity);
       for (const [k, [x, y]] of Object.entries(pairs)) {
         const c = L.compare(x, y);
         out.checks[k] = c;
         const exact = c.diff === 0;
-        const withinVariation = out.varies && fxRerendered.has(k) && c.diff > 0 && c.maxDb != null && c.maxDb <= -60;
+        const withinVariation = !alwaysExact.has(k) && out.varies && c.diff > 0 && c.maxDb != null && c.maxDb <= worst + VARIATION_MARGIN_DB;
         if (!exact && !withinVariation) out.fails.push(k);
       }
+      out.tapes = { usual: u.tapes, lean: l.tapes };
+      if (u.tapes.mix != null || u.tapes.fx != null) out.fails.push('usual should keep no reverb tapes');
+      if (l.tapes.fx == null || l.tapes.mix == null) out.fails.push('lean should keep the reverb tapes');
+      if (l.tapes.fxMisses) out.fails.push('lean FX replay missed impulses');
+      if (l.tapes.mixMisses) out.fails.push('lean Mix replay missed impulses');
       out.flags = {
         usual: { mixPreTrimKept: u.mixPreTrimKept, afterFx: u.afterFx, finalAfterDownload: u.finalAfterDownload, latestIsMixSong: u.latestIsMixSong },
         lean: { mixPreTrimKept: l.mixPreTrimKept, mixPreTrimDropped: l.mixPreTrimDropped, mixTrimmed: l.mixTrimmed, afterFx: l.afterFx, finalAfterDownload: l.finalAfterDownload, latestIsMixSong: l.latestIsMixSong },
@@ -162,7 +187,7 @@ async function runCase(browser, name, inputs) {
       const s = u.afterFx.kept.songBytes;
       out.keptAfterFx = { usualSongs: +(u.afterFx.kept.bytes / s).toFixed(2), leanSongs: +(l.afterFx.kept.bytes / s).toFixed(2) };
       return out;
-    });
+    }, VARIATION_MARGIN_DB);
     if (errors.length) report.fails.push('page errors: ' + errors.join(' | '));
     return { name, ...report };
   } finally {
@@ -188,5 +213,5 @@ async function runCase(browser, name, inputs) {
     if (r.fails.length) failed = true;
   }
   if (failed) { console.error(`lean copies (${engine}): FAIL`); process.exit(1); }
-  console.log(`lean copies (${engine}): PASS ` + results.map((r) => `${r.name}: kept after FX ${r.keptAfterFx.usualSongs} -> ${r.keptAfterFx.leanSongs} song lengths${r.varies ? ' (FX engine varies)' : ''}`).join('; '));
+  console.log(`lean copies (${engine}): PASS ` + results.map((r) => `${r.name}: kept after FX ${r.keptAfterFx.usualSongs} -> ${r.keptAfterFx.leanSongs} song lengths${r.varies ? ' (engine varies)' : ''}`).join('; '));
 })().catch((e) => { console.error(e); process.exit(1); });
