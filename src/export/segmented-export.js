@@ -111,7 +111,7 @@ function vmSegmentedSongInputs(options) {
     };
   }
 
-  const settings = vmSegmentSettings();
+  const settings = options.settings || vmSegmentSettings();
   const seg = vmSegmentFrames(settings.segmentSec, sr);
   const prerolls = [settings.prerollSec].concat(settings.retryPrerollSec || [])
     .map((sec) => vmSegmentFrames(sec, sr));

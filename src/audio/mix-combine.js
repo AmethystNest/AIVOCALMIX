@@ -244,6 +244,16 @@ async function finalizeVocalLevelAgainstInstrumental(vocalBuffer, sr, manualTrim
     Harmony合算: !!harmonyBuf,
   });
   // ゲイン適用後のクリップ防止(中間段なので、実際に天井を超えた時だけ働く保険)
+  // `out` was made just above, so the same limiter can write into it instead
+  // of into another full-length copy (src/render/split-harmony.js; same samples).
+  if (typeof vmStreamingLinkedLimiterInPlace === 'function' && (out.numberOfChannels === 1 || out.numberOfChannels === 2)) {
+    const maxPeak = await measureBufferSamplePeakCooperative(out);
+    if (maxPeak <= Math.pow(10, -0.1 / 20)) return out;
+    const chans = [];
+    for (let ch = 0; ch < out.numberOfChannels; ch++) chans.push(out.getChannelData(ch));
+    await vmStreamingLinkedLimiterInPlace(chans, sr, -0.1, 5, 60);
+    return out;
+  }
   return await applySafetyLimiterIfNeeded(out, -0.1);
 }
 

@@ -97,6 +97,8 @@ jobs:
         run: node tests/split-harmony-browser.cjs
       - name: Segmented export (byte-identical to the usual export)
         run: node tests/segmented-export-browser.cjs
+      - name: Split full-song assembly (byte-identical to the one-go build)
+        run: node tests/split-assembly-browser.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
         if: matrix.browser == 'chromium'
         run: node tests/baseline-metrics.cjs --check docs/baseline/chromium.json
