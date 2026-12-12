@@ -14,6 +14,12 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(source, context);
+// Load the length hint helper from core-state.js on its own.
+const coreState = fs.readFileSync(path.join(__dirname, '..', 'src/app/core-state.js'), 'utf8');
+const hintStart = coreState.indexOf('function vmDecodedLengthHint');
+const hintEnd = coreState.indexOf('function projectedInputBytes');
+assert.ok(hintStart > 0 && hintEnd > hintStart, 'length hint helper must exist in core-state.js');
+vm.runInContext(coreState.slice(hintStart, hintEnd), context);
 
 function makePcmWavHeader({ seconds = 1, sampleRate = 48000, channels = 2, bits = 16 } = {}) {
   const blockAlign = channels * bits / 8;
@@ -66,6 +72,35 @@ const makeFile = (fixture) => ({
   context.VM_RESOURCE_POLICY.maxDecodedInputBytes = 200000;
   await assert.rejects(context.vmValidatePcmWavResourceBudget(makeFile(ordinary), 'vocal', 48000), /上限1MB/);
   context.VM_RESOURCE_POLICY.maxDecodedInputBytes = 300 * 1024 * 1024;
+
+  // Three 6-minute stereo stems at 48 kHz exceed the 300 MiB iOS cap. The
+  // refusal says how long three files of that layout can be (about 4.5 min).
+  const sixMinutes = makePcmWavHeader({ seconds: 6 * 60, sampleRate: 48000, channels: 2 });
+  const stemBytes = 6 * 60 * 48000 * 2 * 4;
+  context.state.inputBufferBytes = { vocal: stemBytes, instrumental: stemBytes, harmony: 0, reference: 0 };
+  await assert.rejects(
+    context.vmValidatePcmWavResourceBudget(makeFile(sixMinutes), 'harmony', 48000),
+    /3つの音源を同じ形式・同じ長さにそろえるなら約4\.5分までです。/
+  );
+  // At 44.1 kHz the same three files fit up to about 4.9 minutes.
+  const sixMinutes441 = makePcmWavHeader({ seconds: 6 * 60, sampleRate: 44100, channels: 2 });
+  const stem441 = 6 * 60 * 44100 * 2 * 4;
+  context.state.inputBufferBytes = { vocal: stem441, instrumental: stem441, harmony: 0, reference: 0 };
+  await assert.rejects(
+    context.vmValidatePcmWavResourceBudget(makeFile(sixMinutes441), 'harmony', 44100),
+    /約4\.9分までです。/
+  );
+  // Replacing the vocal does not count the old vocal as another file.
+  context.state.inputBufferBytes = { vocal: stemBytes, instrumental: 0, harmony: 0, reference: 0 };
+  const longVocal = makePcmWavHeader({ seconds: 15 * 60, sampleRate: 48000, channels: 2 });
+  await assert.rejects(
+    context.vmValidatePcmWavResourceBudget(makeFile(longVocal), 'vocal', 48000),
+    /この形式の音源は約13\.6分までです。/
+  );
+  // Two 6-minute stems still fit.
+  context.state.inputBufferBytes = { vocal: stemBytes, instrumental: 0, harmony: 0, reference: 0 };
+  assert.ok(await context.vmValidatePcmWavResourceBudget(makeFile(sixMinutes), 'instrumental', 48000));
+  context.state.inputBufferBytes = { vocal: 0, instrumental: 0, harmony: 0, reference: 0 };
   const unsupported = { ...ordinary, header: ordinary.header.slice(0) };
   new DataView(unsupported.header).setUint16(20, 6, true);
   assert.equal(context.vmEstimatePcmWavFromHeader(unsupported.header, unsupported.totalBytes, 48000), null);

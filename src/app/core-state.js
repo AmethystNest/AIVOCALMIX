@@ -520,6 +520,23 @@ function formatBytes(bytes) {
   const mb = bytes / (1024 * 1024);
   return mb >= 1024 ? `${(mb/1024).toFixed(2)}GB` : `${mb.toFixed(mb < 100 ? 1 : 0)}MB`;
 }
+// Tells the person how long their audio can be when a load is refused.
+// otherCount is how many other inputs are already loaded; the hint assumes
+// every input has this file's layout and the same length.
+function vmDecodedLengthHint(bytesPerSecond, otherCount) {
+  const cap = VM_RESOURCE_POLICY.maxDecodedInputBytes;
+  if (!(bytesPerSecond > 0) || !Number.isFinite(cap)) return '';
+  const files = 1 + Math.max(0, otherCount || 0);
+  const minutes = Math.floor(cap / (bytesPerSecond * files) / 6) / 10;
+  if (!(minutes > 0)) return '';
+  return files > 1
+    ? `${files}つの音源を同じ形式・同じ長さにそろえるなら約${minutes.toFixed(1)}分までです。`
+    : `この形式の音源は約${minutes.toFixed(1)}分までです。`;
+}
+function vmOtherLoadedInputCount(kind) {
+  return Object.entries(state.inputBufferBytes || {})
+    .filter(([key, bytes]) => key !== kind && bytes > 0).length;
+}
 function projectedInputBytes(kind, newBytes) {
   let total = 0;
   for (const [k, v] of Object.entries(state.inputBufferBytes || {})) total += (k === kind ? newBytes : (v || 0));
@@ -552,7 +569,9 @@ function validateDecodedResourceBudget(kind, buf) {
     const deviceHint = VM_RESOURCE_POLICY.deviceMemoryGB
       ? ` / 端末メモリ目安${VM_RESOURCE_POLICY.deviceMemoryGB}GB`
       : '';
-    throw new Error(`読み込み後の音声メモリが安全上限を超えます (推定${formatBytes(projected)}${deviceHint})。音源を短くするか不要なステムを外してください`);
+    const perSecond = buf.sampleRate * buf.numberOfChannels * 4;
+    const hint = vmDecodedLengthHint(perSecond, vmOtherLoadedInputCount(kind));
+    throw new Error(`読み込み後の音声メモリが安全上限を超えます (推定${formatBytes(projected)}${deviceHint})。${hint}音源を短くするか不要なステムを外してください`);
   }
   return { bytes, projected, guarded: applyResourceMode(projected) };
 }
