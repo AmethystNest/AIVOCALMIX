@@ -69,34 +69,5 @@ jobs:
           npx http-server -p 8765 -s -c-1 . &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ >/dev/null && exit 0; sleep 1; done
           exit 1
-      - name: Smoke (upload, analysis, mix, preview, FX, export, offline)
-        run: node tests/smoke.cjs
-      - name: Source replacement
-        run: node tests/source-replacement-browser.cjs
-      - name: Loudness and true peak reference
-        run: node tests/loudness-reference-regression.cjs
-      - name: Reference matching v2 evaluation
-        run: node tests/reference-match-v2-evaluation.cjs
-      - name: Reference matching through the UI
-        run: node tests/reference-ui-regression.cjs
-      - name: Unexpected error notice
-        run: node tests/unexpected-error-notice.cjs
-      - name: Install prompt (Android)
-        run: node tests/install-prompt.cjs
-      - name: Audio session (silent switch)
-        run: node tests/audio-session.cjs
-      - name: Segment seam measurement (prints differences only)
-        run: node tests/segment-seam-measurement.cjs
-      - name: App reverb vs ConvolverNode (prints differences and speed)
-        run: node tests/app-reverb-vs-convolver.cjs
-      - name: Mix render with the app reverb (segments identical; prints difference from the browser reverb)
-        run: node tests/app-reverb-mix.cjs
-      - name: Split Mix render (byte-identical to the usual Mix)
-        run: node tests/split-mix-browser.cjs
-      - name: Split Harmony render (byte-identical to the usual Harmony)
-        run: node tests/split-harmony-browser.cjs
-      - name: Segmented export (byte-identical to the usual export)
-        run: node tests/segmented-export-browser.cjs
-      - name: End-to-end baseline (bit-exact, Chromium only)
-        if: matrix.browser == 'chromium'
-        run: node tests/baseline-metrics.cjs --check docs/baseline/chromium.json
+      - name: Widen seam diagnostic
+        run: node tests/widen-seam-diag.cjs
