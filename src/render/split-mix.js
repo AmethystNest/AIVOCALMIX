@@ -1,0 +1,209 @@
+// Split Mix render: the Vocal preprocessing and the Vocal chain for songs too
+// long to render in one piece within the phone memory limit.
+//
+// The usual path (applyPreProcessingSteps, then renderChain) keeps the input,
+// one or more full-length working copies and the rendered output at once.
+// Here one full-length stereo buffer holds the song from start to finish:
+// - the vocal is copied into it and every preprocessing step writes over it
+//   (src/dsp/inplace-preprocess.js, same samples as the usual steps);
+// - the browser-graph parts of the chain (EQ, compressor, saturation, delay,
+//   limiter...) are rendered a few seconds at a time, each piece started a
+//   few seconds early (run-up) so the graph's filters and compressors settle
+//   to the same state, and written back over the same buffer;
+// - the reverb runs over the whole buffer in place with the app convolver,
+//   block by block, exactly as in renderChain.
+//
+// Exactness. Every piece checks the end of its run-up against the samples
+// the previous piece already wrote. Any difference retries the piece with a
+// longer run-up; a difference that remains stops with VM_SPLIT_MIX_MISMATCH
+// and the caller starts over on the usual path (or reports it when that path
+// does not fit). Nothing is kept from a piece that failed the check.
+// tests/split-mix-browser.cjs checks the whole result against the usual path.
+//
+// Used only when the usual path would not fit the memory limit (or when
+// globalThis.VM_FORCE_SPLIT_MIX is set, for tests).
+
+const VM_SPLIT_MIX_QUANTUM = 128;
+const VM_SPLIT_MIX_DEFAULTS = Object.freeze({
+  segmentSec: 10,
+  prerollSec: 3,
+  retryPrerollSec: [6],
+  checkSec: 0.25,
+});
+
+function vmSplitMixForced() {
+  return !!(typeof globalThis !== 'undefined' && globalThis.VM_FORCE_SPLIT_MIX);
+}
+
+function vmSplitMixSettings() {
+  const forced = typeof globalThis !== 'undefined' ? globalThis.VM_FORCE_SPLIT_MIX : null;
+  return Object.assign({}, VM_SPLIT_MIX_DEFAULTS, forced && typeof forced === 'object' ? forced : {});
+}
+
+function vmSplitMixFrames(sec, sr) {
+  return Math.max(VM_SPLIT_MIX_QUANTUM, VM_SPLIT_MIX_QUANTUM * Math.round(sec * sr / VM_SPLIT_MIX_QUANTUM));
+}
+
+function vmSplitMixError(code, message) {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
+
+// Frames of the Mix reverb's combined impulse (vmMixReverbImpulse), from the
+// same lengths buildReverbImpulse uses, without building it.
+function vmSplitMixReverbFrames(sr, p) {
+  const len = (decaySec) => Math.floor(decaySec * 1.06 * sr) + Math.floor((p.predelayMs / 1000) * sr) + Math.floor(sr * 0.004);
+  const room = len(Math.max(p.decay, 0.3) * 3);
+  const plate = len(Math.max(p.decay, 0.3) * 2);
+  return Math.max(room, plate) + Math.round(sr * 0.25);
+}
+
+// Peak memory of the split Mix, counting only what it allocates (the decoded
+// vocal is already in memory and stays bounded by the decode limit):
+// the output buffer, plus the larger of the stage working sets.
+function estimateSplitMixPeakMemory(buffer, chain, settings) {
+  if (!buffer) return { peakBytes: 0, outputBytes: 0, workingBytes: 0 };
+  settings = settings || vmSplitMixSettings();
+  const sr = buffer.sampleRate;
+  const frames = Math.max(1, buffer.length);
+  const totalFrames = frames + sr * 2;
+  const outputBytes = totalFrames * 2 * 4;
+  const seg = vmSplitMixFrames(settings.segmentSec, sr);
+  const maxPre = Math.max(vmSplitMixFrames(settings.prerollSec, sr), ...(settings.retryPrerollSec || []).map((s) => vmSplitMixFrames(s, sr)));
+  // Graph pieces: the source and the rendered piece (stereo), plus the
+  // run-up carry, kept twice while it is renewed.
+  const graphBytes = (seg + maxPre) * 2 * 4 * 2 + maxPre * 2 * 4 * 2;
+  // Preprocessing: the chunked band filters' scratch arrays.
+  const prepBytes = 8 * VM_INPLACE_CHUNK * 4;
+  // Reverb: the convolver's history and impulse spectra, and while the
+  // impulse is built, the room and plate impulses and their filtered sum.
+  let reverbBytes = 0;
+  for (const step of chain || []) {
+    if (!step || step.name !== 'reverb') continue;
+    const irFrames = vmSplitMixReverbFrames(sr, step.params);
+    const block = VM_APP_CONVOLVER_BLOCK;
+    const parts = Math.max(1, Math.ceil(irFrames / block));
+    const imp = { block, parts };
+    const conv = vmAppConvolverWorkingBytes([imp]);
+    const build = irFrames * 2 * 4 * 4;
+    reverbBytes = Math.max(reverbBytes, conv + build);
+  }
+  const workingBytes = Math.max(graphBytes, prepBytes, reverbBytes);
+  const peakBytes = Math.ceil((outputBytes + workingBytes) * 1.15);
+  return { peakBytes, outputBytes, workingBytes, frames, totalFrames };
+}
+
+function vmSplitMixCreateBuffer(totalFrames, sr) {
+  if (typeof AudioBuffer === 'function') {
+    try { return new AudioBuffer({ numberOfChannels: 2, length: totalFrames, sampleRate: sr }); } catch (e) { /* older engines */ }
+  }
+  return audioCtx.createBuffer(2, totalFrames, sr);
+}
+
+// Step 1: the output buffer with the preprocessed vocal in it.
+async function prepareSplitMixVocal(vocalL, vocalR, sr, chain, onStepProgress) {
+  const n = vocalL.length;
+  const out = vmSplitMixCreateBuffer(n + sr * 2, sr);
+  const L = out.getChannelData(0), R = out.getChannelData(1);
+  L.set(vocalL.subarray(0, n));
+  R.set(vocalR.subarray(0, n));
+  await applyPreProcessingStepsInPlace(L.subarray(0, n), R.subarray(0, n), sr, chain, onStepProgress);
+  return { buffer: out, sourceFrames: n };
+}
+
+// One browser-graph part of the chain, rendered piece by piece over `out`.
+// `sourceFrames`: where the source of this part ends (renderChainGraph's
+// sourceFrames); after it the graph hears silence. Pieces never start after
+// it, so a graph that stops working on silence behaves as in one go.
+async function vmSplitMixGraphStage(out, sr, chain, sourceFrames, settings, onProgress) {
+  const totalFrames = out.length;
+  const L = out.getChannelData(0), R = out.getChannelData(1);
+  const seg = vmSplitMixFrames(settings.segmentSec, sr);
+  const O = vmSplitMixFrames(settings.checkSec, sr);
+  const prerolls = [settings.prerollSec, ...(settings.retryPrerollSec || [])].map((s) => vmSplitMixFrames(s, sr));
+  const maxPre = Math.max(...prerolls);
+  // Input samples just before the current piece (already overwritten in `out`).
+  let carryStart = 0;
+  let carryL = new Float32Array(0), carryR = new Float32Array(0);
+  const stats = { pieces: 0, retries: 0 };
+
+  for (let s = 0; s < totalFrames;) {
+    let e = Math.min(totalFrames, s + seg);
+    if (e >= sourceFrames) e = totalFrames; // the last piece takes the source's end and the tail
+    let accepted = null, acceptedStart = 0;
+    for (let attempt = 0; attempt < prerolls.length; attempt++) {
+      const a = Math.max(0, s - prerolls[attempt]);
+      const srcEnd = Math.min(sourceFrames, e);
+      const rendered = await renderChainGraph(sr, chain, srcEnd - a, e - a, (buf) => {
+        const dL = buf.getChannelData(0), dR = buf.getChannelData(1);
+        for (let i = a; i < Math.min(s, srcEnd); i++) { dL[i - a] = carryL[i - carryStart]; dR[i - a] = carryR[i - carryStart]; }
+        if (srcEnd > s) { dL.set(L.subarray(s, srcEnd), s - a); dR.set(R.subarray(s, srcEnd), s - a); }
+      });
+      let same = true;
+      if (s > 0) {
+        const rL = rendered.getChannelData(0), rR = rendered.getChannelData(1);
+        for (let i = Math.max(a, s - O); i < s && same; i++) {
+          if (rL[i - a] !== L[i] || rR[i - a] !== R[i]) same = false;
+        }
+      }
+      if (same) { accepted = rendered; acceptedStart = a; break; }
+      stats.retries++;
+      if (typeof console !== 'undefined') console.warn('[split-mix/seam-retry]', { s, preroll: prerolls[attempt] });
+    }
+    if (!accepted) {
+      throw vmSplitMixError('VM_SPLIT_MIX_MISMATCH', '分割したMixのつなぎ目が一致しませんでした');
+    }
+    // Keep the input run-up the next piece needs, then write this piece.
+    const nextCarryStart = Math.max(0, e - maxPre);
+    const keep = e - nextCarryStart;
+    const nL = new Float32Array(keep), nR = new Float32Array(keep);
+    for (let i = nextCarryStart; i < e; i++) {
+      const fromCarry = i < s;
+      nL[i - nextCarryStart] = fromCarry ? carryL[i - carryStart] : L[i];
+      nR[i - nextCarryStart] = fromCarry ? carryR[i - carryStart] : R[i];
+    }
+    carryL = nL; carryR = nR; carryStart = nextCarryStart;
+    const rL = accepted.getChannelData(0), rR = accepted.getChannelData(1);
+    L.set(rL.subarray(s - acceptedStart, e - acceptedStart), s);
+    R.set(rR.subarray(s - acceptedStart, e - acceptedStart), s);
+    stats.pieces++;
+    s = e;
+    if (onProgress) onProgress(s / totalFrames);
+    if (typeof yieldToBrowserIfDue === 'function') await yieldToBrowserIfDue();
+  }
+  return stats;
+}
+
+// Step 2: the Vocal chain over the prepared buffer, as renderChain does it
+// (graph part, app reverb, graph part...). Returns the same buffer.
+async function renderSplitMixChain(prepared, sr, chain, onProgress) {
+  const settings = vmSplitMixSettings();
+  const out = prepared.buffer;
+  const totalFrames = out.length;
+  const reverbAt = [];
+  chain.forEach((step, i) => { if (step && step.name === 'reverb') reverbAt.push(i); });
+  if (reverbAt.length && (globalThis.VM_BROWSER_REVERB === true || typeof vmAppConvolveStereoBlocks !== 'function')) {
+    throw vmSplitMixError('VM_SPLIT_MIX_UNSUPPORTED', 'このブラウザでは分割Mixを使えません');
+  }
+  const parts = reverbAt.length + 1;
+  let done = 0;
+  const report = (f) => { if (onProgress) onProgress((done + f) / parts); };
+  const stats = { pieces: 0, retries: 0 };
+  const add = (st) => { stats.pieces += st.pieces; stats.retries += st.retries; };
+  let sourceFrames = prepared.sourceFrames;
+  let from = 0;
+  for (const at of reverbAt) {
+    add(await vmSplitMixGraphStage(out, sr, chain.slice(from, at), sourceFrames, settings, report));
+    const params = chain[at].params;
+    const impulse = await vmMixReverbImpulse(sr, params);
+    await vmApplyMixReverb(out, out, impulse, 1 - params.mix * 0.5);
+    sourceFrames = totalFrames;
+    from = at + 1;
+    done++;
+  }
+  add(await vmSplitMixGraphStage(out, sr, chain.slice(from), sourceFrames, settings, report));
+  if (typeof console !== 'undefined') console.log('[split-mix]', stats);
+  globalThis.VM_LAST_SPLIT_MIX_STATS = stats;
+  return out;
+}

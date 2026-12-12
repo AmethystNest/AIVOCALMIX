@@ -91,6 +91,8 @@ jobs:
         run: node tests/app-reverb-vs-convolver.cjs
       - name: Mix render with the app reverb (segments identical; prints difference from the browser reverb)
         run: node tests/app-reverb-mix.cjs
+      - name: Split Mix render (byte-identical to the usual Mix)
+        run: node tests/split-mix-browser.cjs
       - name: Segmented export (byte-identical to the usual export)
         run: node tests/segmented-export-browser.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
