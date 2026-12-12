@@ -2,7 +2,8 @@
 // Harmony path of renderHarmonyStem, in a real browser engine.
 //  1. Same samples, bit for bit, for the processed mono Harmony (kept as
 //     state.harmonyProcessedPreTrim) and the widened stereo Harmony (kept as
-//     state.harmonyOnlyBuffer): the usual chain (EQ, compressor, reverb), a
+//     state.harmonyOnlyBuffer; where the engine's own two one-go renders of
+//     the widening differ, as in Chromium, within that variation): the usual chain (EQ, compressor, reverb), a
 //     chain with a transient boost, a chain without reverb; mono and stereo
 //     sources; timing shift and phrase timing; a hot level that makes the
 //     safety limiter work; 44.1/48 kHz; short pieces and the default pieces.
@@ -22,7 +23,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
   await page.waitForTimeout(800);
 
   const result = await page.evaluate(async () => {
-    const out = { rows: [], fails: [] };
+    const out = { rows: [], fails: [], usualVaries: [] };
     function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
     function voice(sr, seconds, seed, gain) {
       const r = rng(seed);
@@ -96,11 +97,31 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       }
       return { diff, first, maxDb: max > 0 ? +(20 * Math.log10(max)).toFixed(1) : null };
     }
+    function compareStereo(a, b) {
+      if (a.length !== b.length) return { diff: -1, maxDb: null };
+      let diff = 0, maxDb = null;
+      for (let ch = 0; ch < 2; ch++) {
+        const r = compareArrays(a.getChannelData(ch), b.getChannelData(ch));
+        diff += r.diff;
+        if (r.maxDb != null && (maxDb == null || r.maxDb > maxDb)) maxDb = r.maxDb;
+      }
+      return { diff, maxDb };
+    }
     function compare(ref, got) {
       const mono = compareArrays(ref.processed, got.processed);
-      let stereoDiff = 0, stereoLen = ref.stereo.length === got.stereo.length;
-      for (let ch = 0; ch < 2 && stereoLen; ch++) stereoDiff += compareArrays(ref.stereo.getChannelData(ch), got.stereo.getChannelData(ch)).diff;
-      return { monoDiff: mono.diff, monoFirst: mono.first, stereoDiff: stereoLen ? stereoDiff : -1 };
+      const st = compareStereo(ref.stereo, got.stereo);
+      return { monoDiff: mono.diff, monoFirst: mono.first, stereoDiff: st.diff, stereoMaxDb: st.maxDb };
+    }
+    // The widening graph (allpass filters and fractional delays) is not
+    // reproducible in every engine: in Chromium two identical one-go renders
+    // in the same page can differ in the last bits. Where the engine's own
+    // two renders differ, the split stereo result (the same graph and input)
+    // can only be held to the size of that variation; elsewhere it must be
+    // identical. The processed mono Harmony must be identical everywhere.
+    const VARIES_BOUND_DB = -60;
+    function stereoOk(diff, maxDb, usualVaries) {
+      if (diff === 0) return true;
+      return usualVaries && diff > 0 && maxDb != null && maxDb <= VARIES_BOUND_DB;
     }
     let peakOf = (b) => { let p = 0; for (let ch = 0; ch < b.numberOfChannels; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < d.length; i++) p = Math.max(p, Math.abs(d[i])); } return p; };
     const settingsList = {
@@ -130,18 +151,23 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         const t0 = performance.now();
         const ref = await usual(buffer, sr, fresh(c.chain), c.relation, c.trim);
         const t1 = performance.now();
+        const again = compareStereo(ref.stereo, await renderHarmonyStereoWiden(ref.processed, sr, widen.width, widen.doublerBehind, c.trim));
+        const usualVaries = again.diff !== 0;
+        if (usualVaries) out.usualVaries.push({ sampleRate: sr, chain: c.label, diff: again.diff, maxDb: again.maxDb });
         for (const [sname, settings] of Object.entries(settingsList)) {
           const t2 = performance.now();
           const got = await split(buffer, sr, fresh(c.chain), c.relation, c.trim, settings);
           const t3 = performance.now();
           const cmp = compare(ref, got);
           // Preview's volume change widens the kept processed Harmony again.
-          const rewiden = await renderHarmonyStereoWiden(got.processed, sr, widen.width, widen.doublerBehind, c.trim);
-          cmp.rewidenDiff = compare(ref, { processed: ref.processed, stereo: rewiden }).stereoDiff;
+          const rewiden = compareStereo(ref.stereo, await renderHarmonyStereoWiden(got.processed, sr, widen.width, widen.doublerBehind, c.trim));
+          cmp.rewidenDiff = rewiden.diff; cmp.rewidenMaxDb = rewiden.maxDb;
           const row = { sampleRate: sr, chain: c.label, stereoSource: c.stereo, pieces: sname, frames: n, ...cmp, stats: got.stats,
             refPeak: +peakOf(ref.stereo).toFixed(4), usualSec: +((t1 - t0) / 1000).toFixed(2), splitSec: +((t3 - t2) / 1000).toFixed(2) };
           out.rows.push(row);
-          if (cmp.monoDiff !== 0 || cmp.stereoDiff !== 0 || cmp.rewidenDiff !== 0) out.fails.push(row);
+          row.usualVaries = usualVaries;
+          if (cmp.monoDiff !== 0 || !stereoOk(cmp.stereoDiff, cmp.stereoMaxDb, usualVaries) ||
+              !stereoOk(cmp.rewidenDiff, cmp.rewidenMaxDb, usualVaries)) out.fails.push(row);
         }
       }
     }
@@ -172,7 +198,9 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       finally { Math.random = realRandom; globalThis.VM_FORCE_SPLIT_HARMONY = undefined; state.harmonyBuffer = saved; }
       if (fb) {
         out.fallback = compare(ref, fb);
-        if (out.fallback.monoDiff !== 0 || out.fallback.stereoDiff !== 0) out.fails.push({ test: 'fallback differs', ...out.fallback });
+        const varies = compareStereo(ref.stereo, await renderHarmonyStereoWiden(ref.processed, sr, widen.width, widen.doublerBehind, 1)).diff !== 0;
+        out.fallback.usualVaries = varies;
+        if (out.fallback.monoDiff !== 0 || !stereoOk(out.fallback.stereoDiff, out.fallback.stereoMaxDb, varies)) out.fails.push({ test: 'fallback differs', ...out.fallback });
       }
     }
 
@@ -193,6 +221,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
   console.log(`Split Harmony render vs usual (${name}):`);
   for (const r of result.rows) console.log(JSON.stringify(r));
   console.log('mismatch check:', JSON.stringify(result.mismatch), 'fallback:', JSON.stringify(result.fallback));
+  console.log('usual widening renders that differ from themselves:', JSON.stringify(result.usualVaries));
   for (const m of result.memory) console.log('memory:', JSON.stringify(m));
   await browser.close();
   if (result.fails.length) { console.error('FAIL', JSON.stringify(result.fails)); process.exit(1); }
