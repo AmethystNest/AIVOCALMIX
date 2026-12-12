@@ -96,14 +96,29 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         let num = 0, den = 0;
         for (let ch = 0; ch < 2; ch++) for (let i = 0; i < L.length; i++) { num += ref[ch][i] * mine[ch][i]; den += mine[ch][i] * mine[ch][i]; }
         const gain = num / den;
-        let resid = 0;
-        for (let ch = 0; ch < 2; ch++) for (let i = 0; i < L.length; i++) resid = Math.max(resid, Math.abs(ref[ch][i] - gain * mine[ch][i]));
+        let resid = 0, residAt = 0, residSq = 0, residLate = 0;
+        const half = Math.round(0.5 * sr);
+        for (let ch = 0; ch < 2; ch++) for (let i = 0; i < L.length; i++) {
+          const d = Math.abs(ref[ch][i] - gain * mine[ch][i]);
+          residSq += d * d;
+          if (d > resid) { resid = d; residAt = i; }
+          if (i >= half && d > residLate) residLate = d;
+        }
+        // Where the largest leftover differences sit: the 5 worst 128-frame blocks.
+        const blockErr = [];
+        for (let i = 0; i < L.length; i += 128) {
+          let m = 0;
+          for (let ch = 0; ch < 2; ch++) for (let j = i; j < Math.min(L.length, i + 128); j++) m = Math.max(m, Math.abs(ref[ch][j] - gain * mine[ch][j]));
+          blockErr.push([i, m]);
+        }
+        blockErr.sort((x, y) => y[1] - x[1]);
+        const worstBlocks = blockErr.slice(0, 5).map(([i, m]) => `${(i / sr).toFixed(3)}s:${db(m)}`);
         // Same comparison per channel, to see whether only one side differs.
         const perCh = [0, 1].map((ch) => { let n2 = 0, d2 = 0; for (let i = 0; i < L.length; i++) { n2 += ref[ch][i] * mine[ch][i]; d2 += mine[ch][i] * mine[ch][i]; } return +(n2 / d2).toFixed(6); });
         out.rows.push({
           sampleRate: sr, impulse: `${character} ${(+decay).toFixed(1)} s`,
           maxDiffDb: db(at0.maxDiff), belowReverbPeakDb: at0.maxDiff > 0 ? +(20 * Math.log10(at0.peak / at0.maxDiff)).toFixed(1) : null,
-          reverbPeakDb: db(at0.peak), bestOffset: best.off, bestGain: +gain.toFixed(6), gainPerChannel: perCh, maxDiffAfterGainDb: db(resid), changed16bit: at0.q16, changed24bit: at0.q24,
+          reverbPeakDb: db(at0.peak), bestOffset: best.off, bestGain: +gain.toFixed(6), gainPerChannel: perCh, maxDiffAfterGainDb: db(resid), afterGainAtSec: +(residAt / sr).toFixed(4), afterGainRmsDb: db(Math.sqrt(residSq / (2 * L.length))), afterGainPastHalfSecondDb: db(residLate), worstBlocks, changed16bit: at0.q16, changed24bit: at0.q24,
         });
       }
     }
