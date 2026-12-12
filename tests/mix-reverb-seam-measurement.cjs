@@ -84,8 +84,10 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
     const wholeBuf = await render(0, n, 777);
     const total = wholeBuf.length;
     const whole = [wholeBuf.getChannelData(0), wholeBuf.getChannelData(1)];
+    const again = await render(0, n, 777);
+    const rowsControl = { case: 'one-go render twice, same impulse (is the browser repeatable?)', ...compare(whole, [again.getChannelData(0), again.getChannelData(1)], total) };
     const redrawn = await render(0, n, 778);
-    const rows = [{ case: 'one-go render with the impulse drawn again (today, every render)', ...compare(whole, [redrawn.getChannelData(0), redrawn.getChannelData(1)], total) }];
+    const rows = [rowsControl, { case: 'one-go render with the impulse drawn again (today, every render)', ...compare(whole, [redrawn.getChannelData(0), redrawn.getChannelData(1)], total) }];
 
     const quantum = 128;
     const segLen = quantum * Math.round(10 * sr / quantum);
