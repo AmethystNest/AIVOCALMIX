@@ -193,13 +193,31 @@ async function runCase(browser, name, inputs) {
       const alwaysExact = new Set(['leanDownloadIsMixSong', 'leanRestoreIsMixSong', 'usualDownloadIsMixSong']);
       const ev = out.engineVariation;
       const worst = Math.max(...[ev.mix, ev.fx, ev.fxSong].filter((c) => c.diff > 0 && c.maxDb != null).map((c) => c.maxDb), -Infinity);
-      for (const [k, [x, y]] of Object.entries(pairs)) {
-        const c = L.compare(x, y);
-        out.checks[k] = c;
-        const exact = c.diff === 0;
-        const bound = Math.max(ROUNDING_FLOOR_DB, out.varies ? worst + VARIATION_MARGIN_DB : -Infinity);
-        const withinVariation = !alwaysExact.has(k) && c.diff > 0 && c.maxDb != null && c.maxDb <= bound;
-        if (!exact && !withinVariation) out.fails.push(k);
+      const bound = Math.max(ROUNDING_FLOOR_DB, out.varies ? worst + VARIATION_MARGIN_DB : -Infinity);
+      const passes = (k, c) => c.diff === 0 ||
+        (!alwaysExact.has(k) && c.diff > 0 && c.maxDb != null && c.maxDb <= bound);
+      for (const [k, [x, y]] of Object.entries(pairs)) out.checks[k] = L.compare(x, y);
+      // The full song's look-ahead limiter can turn the FX vocal's rounding
+      // differences into larger ones. Each pass's FX song is built again
+      // from that pass's final vocal: when both builds give their pass's
+      // song bit for bit and the final vocals passed, the songs differ only
+      // through the FX vocal, so the song pair passes too.
+      const rebuild = async (final) => {
+        const keep = state.finalBuffer;
+        try { state.finalBuffer = L.copy(final); return await assembleFullSong(); } finally { state.finalBuffer = keep; }
+      };
+      out.rebuilt = {};
+      for (const n of ['1', '2']) {
+        const k = 'fxSong' + n;
+        out.rebuilt[k] = { usual: L.compare(await rebuild(u['final' + n]), u[k]), lean: L.compare(await rebuild(l['final' + n]), l[k]) };
+      }
+      for (const [k, c] of Object.entries(out.checks)) {
+        let ok = passes(k, c);
+        if (!ok && out.rebuilt[k]) {
+          const n = k.slice(-1), r = out.rebuilt[k];
+          ok = r.usual.diff === 0 && r.lean.diff === 0 && passes('final' + n, out.checks['final' + n]);
+        }
+        if (!ok) out.fails.push(k);
       }
       out.randomCalls = { usual: u.randomCalls, lean: l.randomCalls };
       if (u.randomCalls || l.randomCalls) out.fails.push('Mix and FX renders should not draw from Math.random');
