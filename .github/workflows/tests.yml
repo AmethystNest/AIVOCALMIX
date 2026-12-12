@@ -105,6 +105,8 @@ jobs:
         run: node tests/fx-render-browser.cjs
       - name: Reference correction limiter writes into the corrected buffer (same samples)
         run: node tests/reference-correction-memory-browser.cjs
+      - name: Reference correction seam measurement
+        run: node tests/reference-seam-measurement-browser.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
         if: matrix.browser == 'chromium'
         run: node tests/baseline-metrics.cjs --check docs/baseline/chromium.json
