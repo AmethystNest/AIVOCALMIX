@@ -101,6 +101,8 @@ jobs:
         run: node tests/split-assembly-browser.cjs
       - name: Fewer kept copies on iPhone (same samples as the usual copies)
         run: node tests/lean-copies-browser.cjs
+      - name: FX render plays the source directly (same samples as the old copies)
+        run: node tests/fx-render-browser.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
         if: matrix.browser == 'chromium'
         run: node tests/baseline-metrics.cjs --check docs/baseline/chromium.json
