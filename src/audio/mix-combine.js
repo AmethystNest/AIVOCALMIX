@@ -105,7 +105,7 @@ async function gatedRmsDbCooperative(samples, sr, frameMs) {
       const a = Math.abs(samples[i]);
       if (a > peak) peak = a;
     }
-    if (end < n) await yieldToBrowser();
+    if (end < n) await yieldToBrowserIfDue();
   }
 
   const gateThreshold = peak * Math.pow(10, -40 / 20);
@@ -121,7 +121,7 @@ async function gatedRmsDbCooperative(samples, sr, frameMs) {
       count += frameSize;
     }
     frameCounter++;
-    if ((frameCounter & frameYieldMask) === 0) await yieldToBrowser();
+    if ((frameCounter & frameYieldMask) === 0) await yieldToBrowserIfDue();
   }
 
   if (count === 0) {
@@ -129,7 +129,7 @@ async function gatedRmsDbCooperative(samples, sr, frameMs) {
     for (let start = 0; start < n; start += chunkSize) {
       const end = Math.min(n, start + chunkSize);
       for (let i = start; i < end; i++) fallbackSum += samples[i] * samples[i];
-      if (end < n) await yieldToBrowser();
+      if (end < n) await yieldToBrowserIfDue();
     }
     return dbfs(Math.sqrt(fallbackSum / Math.max(1, n)));
   }
@@ -160,7 +160,7 @@ async function gatedRmsDbFromAudioBufferCooperative(buffer, sr, frameMs) {
       const v = Math.abs(s);
       if (v > peak) peak = v;
     }
-    if (end < length) await yieldToBrowser();
+    if (end < length) await yieldToBrowserIfDue();
   }
 
   const gateThreshold = peak * Math.pow(10, -40 / 20);
@@ -179,7 +179,7 @@ async function gatedRmsDbFromAudioBufferCooperative(buffer, sr, frameMs) {
       count += frameSize;
     }
     frameCounter++;
-    if ((frameCounter & 31) === 0) await yieldToBrowser();
+    if ((frameCounter & 31) === 0) await yieldToBrowserIfDue();
   }
 
   if (count === 0) {
@@ -190,7 +190,7 @@ async function gatedRmsDbFromAudioBufferCooperative(buffer, sr, frameMs) {
         const s = b ? (a[i] + b[i]) / 2 : a[i];
         fallbackSum += s * s;
       }
-      if (end < length) await yieldToBrowser();
+      if (end < length) await yieldToBrowserIfDue();
     }
     return dbfs(Math.sqrt(fallbackSum / Math.max(1, length)));
   }
@@ -234,7 +234,7 @@ async function finalizeVocalLevelAgainstInstrumental(vocalBuffer, sr, manualTrim
     const dst = out.getChannelData(ch);
     for (let i = 0; i < src.length; i++) {
       dst[i] = src[i] * gainLin;
-      if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+      if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
     }
   }
   console.log('[Vocal最終レベル補正(目標値方式)]', {
@@ -275,7 +275,7 @@ async function combineWithInstrumental(buf, ownsBuf) {
       const n = Math.min(src.length, gainCurve.length);
       for (let i = 0; i < n; i++) {
         dst[i] = src[i] * gainCurve[i];
-        if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+        if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
       }
       for (let i = n; i < src.length; i++) dst[i] = src[i];
     }
@@ -298,7 +298,7 @@ async function combineWithInstrumental(buf, ownsBuf) {
       const n = Math.min(src.length, gainCurve.length);
       for (let i = 0; i < n; i++) {
         dst[i] = src[i] * gainCurve[i];
-        if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+        if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
       }
       for (let i = n; i < src.length; i++) dst[i] = src[i];
     }

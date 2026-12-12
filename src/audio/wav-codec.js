@@ -109,7 +109,7 @@ async function encodeWavAsync(samplesByChannel, sr, bitDepth, onProgress, should
     }
 
     if (end < numFrames) {
-      if (typeof yieldToBrowser === 'function') await yieldToBrowser();
+      if (typeof yieldToBrowser === 'function') await yieldToBrowserIfDue();
       else await new Promise(resolve => setTimeout(resolve, 0));
 
       if (typeof shouldCancel === 'function' && shouldCancel()) {
@@ -259,7 +259,7 @@ async function encodeWavBlobFromBlocksAsync(numChannels, numFrames, sr, bitDepth
       parts.push(vmEncodeWavPcmChunk(block, off, Math.min(frames, off + 32768), bitDepth, dither));
     }
     if (typeof onProgress === 'function') onProgress(end / numFrames);
-    if (end < numFrames) await yieldToBrowser();
+    if (end < numFrames) await yieldToBrowserIfDue();
   }
 
   return new Blob(parts, { type: 'audio/wav' });
@@ -304,7 +304,7 @@ async function encodeWavBlobAsync(samplesByChannel, sr, bitDepth, onProgress, sh
         if (!Number.isFinite(sample)) throw new Error(`WAV出力: 不正な音声値 (ch${ch + 1}, frame${i})`);
         if (Math.abs(sample) > 1) throw new Error(`WAV出力: クリッピングの危険 (ch${ch + 1}, frame${i})`);
       }
-      if (end < numFrames) await yieldToBrowser();
+      if (end < numFrames) await yieldToBrowserIfDue();
     }
   }
 
@@ -318,7 +318,7 @@ async function encodeWavBlobAsync(samplesByChannel, sr, bitDepth, onProgress, sh
     const end = Math.min(numFrames, start + chunkFrames);
     parts.push(vmEncodeWavPcmChunk(samplesByChannel, start, end, bitDepth, dither));
     if (typeof onProgress === 'function') onProgress(end / numFrames);
-    if (end < numFrames) await yieldToBrowser();
+    if (end < numFrames) await yieldToBrowserIfDue();
   }
 
   return new Blob(parts, { type: 'audio/wav' });

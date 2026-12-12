@@ -115,7 +115,7 @@ async function estimateTruePeakWasmCooperative(samples, oversample, halfWidth, s
       err.code = 'VM_EXPORT_CANCELLED';
       throw err;
     }
-    if (chunkEnd < samples.length) await yieldToBrowser();
+    if (chunkEnd < samples.length) await yieldToBrowserIfDue();
   }
 
   return maxPeak;
@@ -175,7 +175,7 @@ async function estimateTruePeakCooperative(samples, oversample = 4, halfWidth = 
       throw err;
     }
 
-    if (chunkEnd < samples.length) await yieldToBrowser();
+    if (chunkEnd < samples.length) await yieldToBrowserIfDue();
   }
 
   return maxPeak;
@@ -299,7 +299,7 @@ async function vmApplyGainArrayInPlaceWasmCooperative(data, gainLin, shouldCance
       err.code = 'VM_EXPORT_CANCELLED';
       throw err;
     }
-    if (end < data.length) await yieldToBrowser();
+    if (end < data.length) await yieldToBrowserIfDue();
   }
   return true;
 }
@@ -326,7 +326,7 @@ async function applyBufferGainInPlaceCooperative(buffer, gainDb, shouldCancel) {
         err.code = 'VM_EXPORT_CANCELLED';
         throw err;
       }
-      if (end < data.length) await yieldToBrowser();
+      if (end < data.length) await yieldToBrowserIfDue();
     }
   }
   return buffer;

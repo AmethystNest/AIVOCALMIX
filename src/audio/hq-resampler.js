@@ -189,7 +189,7 @@ async function resampleHighQualityForExport(buffer, targetSr, shouldCancel, gain
       const outEnd = Math.min(targetFrames, outStart + outChunk);
       stream.readChunk(ch, outStart, destination, outStart);
 
-      if (outEnd < targetFrames) await yieldToBrowser();
+      if (outEnd < targetFrames) await yieldToBrowserIfDue();
     }
     await yieldToBrowser();
   }

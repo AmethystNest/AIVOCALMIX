@@ -263,7 +263,7 @@ async function applyReferenceMatchV2(source, match, amount) {
     }
     // Shift: the part beyond one block becomes the next block's tail.
     tailM.fill(0, n - VM_REF2_BLOCK); tailS.fill(0, n - VM_REF2_BLOCK);
-    if (++blocks % 16 === 0) await yieldToBrowser();
+    if (++blocks % 16 === 0) await yieldToBrowserIfDue();
   }
   return out;
 }

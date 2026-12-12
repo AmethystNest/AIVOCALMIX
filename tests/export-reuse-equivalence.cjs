@@ -37,7 +37,7 @@ const saved = [];
 const ctx = {
   console, WebAssembly, atob, performance, setTimeout, Math, Blob,
   VM_PLATFORM: { isiOS: true },
-  yieldToBrowser: async () => {},
+  yieldToBrowser: async () => {}, yieldToBrowserIfDue: async () => {},
   audioCtx: { createBuffer: (c, l, sr) => new FakeAudioBuffer(c, l, sr) },
   crypto: { getRandomValues: (a) => { for (let i = 0; i < a.length; i++) a[i] = 0x1234567 * (i + 3); return a; } },
   validateWavExportMemory: () => {},
@@ -117,7 +117,7 @@ const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
   // Gain steps in the True Peak estimate: WASM chunks and the JS fallback
   // both measure exactly what a gained copy measures.
   for (const withWasm of [true, false]) {
-    const c2 = { console, WebAssembly: withWasm ? WebAssembly : undefined, atob, performance, Math, VM_PLATFORM: { isiOS: true }, yieldToBrowser: async () => {} };
+    const c2 = { console, WebAssembly: withWasm ? WebAssembly : undefined, atob, performance, Math, VM_PLATFORM: { isiOS: true }, yieldToBrowser: async () => {}, yieldToBrowserIfDue: async () => {} };
     vm.createContext(c2);
     for (const f of ['src/dsp/sample-dsp.js', 'src/audio/loudness.js', 'src/audio/true-peak.js']) vm.runInContext(read(f), c2, { filename: f });
     vm.runInContext('this.tp = { estimateTruePeakCooperative, vmApplyGainStepsToArray };', c2);

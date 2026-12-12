@@ -375,7 +375,7 @@ async function applyTransientBoost(samples, sr, boostDb) {
 
     // D283: 長尺Harmonyでメインスレッドを占有し続けない。
     // 計算式・出力値は変更せず、一定sampleごとにUIへ制御を返す。
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -408,7 +408,7 @@ async function computeDuckingGainCurveFromAudioBuffer(buffer, sr, amount) {
     const db = 20 * Math.log10(Math.max(level, 1e-6));
     const normalized = Math.min(1, Math.max(0, (db + 40) / 30));
     gain[i] = 1 - amount * normalized;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   const smoothCoef = Math.exp(-1 / (sr * 0.12));
@@ -416,7 +416,7 @@ async function computeDuckingGainCurveFromAudioBuffer(buffer, sr, amount) {
   for (let i = 0; i < gain.length; i++) {
     smoothed = smoothCoef * smoothed + (1 - smoothCoef) * gain[i];
     gain[i] = smoothed;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return gain;
 }
@@ -511,7 +511,7 @@ async function computeSectionBalanceGainCurveFromAudioBuffer(buffer, sr, opts) {
     const w = Math.min(numWindows - 1, Math.floor(i / windowSize));
     currentGainDb = smoothCoef * currentGainDb + (1 - smoothCoef) * windowTargetGainDb[w];
     gainCurve[i] = Math.pow(10, currentGainDb / 20);
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return gainCurve;
 }
@@ -709,7 +709,7 @@ async function vmProcessBiquadWasmCooperative(samples, coeffs) {
     );
 
     out.set(scratch.subarray(0, len), start);
-    if (end < samples.length) await yieldToBrowser();
+    if (end < samples.length) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -762,7 +762,7 @@ async function vmApplyLookaheadLimiterWasmCooperative(samples, windowMin, releas
       out.set(wasmOutput.subarray(0, writeCount), outputStart);
     }
 
-    if (end < n) await yieldToBrowser();
+    if (end < n) await yieldToBrowserIfDue();
   }
 
   return out;
@@ -789,7 +789,7 @@ async function biquadBandpassCooperative(samples, sr, freqHz, q) {
     const y0 = nb0 * x0 + nb1 * x1 + nb2 * x2 - na1 * y1 - na2 * y2;
     out[i] = y0;
     x2 = x1; x1 = x0; y2 = y1; y1 = y0;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -817,7 +817,7 @@ async function biquadHighpassCooperative(samples, sr, freqHz, q) {
     const y0 = nb0 * x0 + nb1 * x1 + nb2 * x2 - na1 * y1 - na2 * y2;
     out[i] = y0;
     x2 = x1; x1 = x0; y2 = y1; y1 = y0;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -840,7 +840,7 @@ async function applySibilanceAwareExciterCooperative(samples, sr, opts) {
 
   for (let i = 0; i < samples.length; i++) {
     wet[i] = Math.tanh(hi[i] * k) / tanhK;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   const sibBand = await biquadBandpassCooperative(samples, sr, Math.sqrt(sibLo * sibHi), 1.2);
@@ -859,7 +859,7 @@ async function applySibilanceAwareExciterCooperative(samples, sr, opts) {
     const duck = Math.max(0, Math.min(1, (ratio - ratioStart) / ratioRange));
     const gain = 1 - duckAmount * duck;
     out[i] = samples[i] + wet[i] * mix * gain;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   return out;
@@ -917,7 +917,7 @@ async function applySibilanceAwareExciterStereoCooperative(left, right, sr, opts
     outL[i] = left[i] + wetL * wetGain;
     outR[i] = right[i] + wetR * wetGain;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   if (left.length > n) outL.set(left.subarray(n), n);
@@ -948,7 +948,7 @@ async function applyDynamicResonanceControlCooperative(samples, sr, freqHz, q, t
       reduction = maxCutLin * excess;
     }
     out[i] -= band[i] * reduction;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   return out;
@@ -991,7 +991,7 @@ async function applyDynamicResonanceControlStereoCooperative(left, right, sr, fr
     outL[i] = left[i] - bandL[i] * reduction;
     outR[i] = right[i] - bandR[i] * reduction;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   if (left.length > n) outL.set(left.subarray(n), n);
@@ -1158,7 +1158,7 @@ async function buildLimiterWindowMin(samples, ceiling, window, linkedSamples) {
     out[i] = dqValue[head];
 
     // D193: 長尺音源でもLookahead窓構築でUIを占有し続けない。
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   return out;
@@ -1182,7 +1182,7 @@ async function smoothLimiterWindowMin(windowMin, lookahead) {
     sum += v;
     windowMin[k] = sum / (k + 1 < lookahead ? k + 1 : lookahead);
     if (++r === lookahead) r = 0;
-    if ((k & 131071) === 0 && k > 0) await yieldToBrowser();
+    if ((k & 131071) === 0 && k > 0) await yieldToBrowserIfDue();
   }
   return windowMin;
 }
@@ -1217,7 +1217,7 @@ async function applyLookaheadLimiter(samples, sr, ceilingDb, lookaheadMs, releas
     const outIdx = k + lookahead;
     if (outIdx < n) out[outIdx] = samples[k] * g;
 
-    if ((k & 131071) === 0 && k > 0) await yieldToBrowser();
+    if ((k & 131071) === 0 && k > 0) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -1298,7 +1298,7 @@ async function vmApplyLookaheadLimiterInPlaceWasm(samples, windowMin, release, l
     if (writeCount > 0) samples.set(wasmOutput.subarray(0, writeCount), outputStart);
     if (start === 0) samples.fill(0, 0, Math.min(lookahead, n));
 
-    if (end < n) await yieldToBrowser();
+    if (end < n) await yieldToBrowserIfDue();
   }
   return true;
 }
@@ -1325,7 +1325,7 @@ async function applyLookaheadLimiterInPlace(samples, sr, windowMin, lookahead, r
       samples[outIdx] = x * g;
     }
 
-    if ((k & 131071) === 0 && k > 0) await yieldToBrowser();
+    if ((k & 131071) === 0 && k > 0) await yieldToBrowserIfDue();
   }
   samples.fill(0, 0, Math.min(lookahead, n));
   return samples;

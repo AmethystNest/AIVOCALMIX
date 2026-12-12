@@ -58,7 +58,7 @@ async function vmMeasureSamplePeakArrayCooperative(data) {
       throw err;
     }
     if (local > maxPeak) maxPeak = local;
-    if (end < data.length) await yieldToBrowser();
+    if (end < data.length) await yieldToBrowserIfDue();
   }
   return maxPeak;
 }
@@ -95,7 +95,7 @@ async function measureBufferSamplePeakCooperative(buffer) {
         const a = Math.abs(sample);
         if (a > maxPeak) maxPeak = a;
       }
-      if (end < data.length) await yieldToBrowser();
+      if (end < data.length) await yieldToBrowserIfDue();
     }
     await yieldToBrowser();
   }

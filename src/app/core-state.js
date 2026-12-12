@@ -715,6 +715,21 @@ function assertCurrentMixForOutput() {
 // ブラウザがテキスト変更を描画する前に処理が終わってしまい、「解析中...」等の
 // 状態表示が一切見えないバグになる。この関数を挟むことで、必ず一度描画してから
 // 処理を続けることを保証する。
+let vmLastYieldAt = 0;
+const VM_YIELD_BUDGET_MS = 32;
 function yieldToBrowser() {
-  return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  return new Promise((resolve) => requestAnimationFrame(() => setTimeout(() => {
+    vmLastYieldAt = performance.now();
+    resolve();
+  }, 0)));
+}
+
+// Long chunk loops call this between chunks. Waiting for a frame after every
+// chunk made exports mostly idle (docs/M7_PERFORMANCE.md: about 9 of 11.7 s
+// waiting), so it only yields once the page has been busy for a while; the
+// UI still gets a frame at least every ~32 ms of work. Scheduling only: the
+// processed samples are the same.
+function yieldToBrowserIfDue() {
+  if (performance.now() - vmLastYieldAt < VM_YIELD_BUDGET_MS) return Promise.resolve();
+  return yieldToBrowser();
 }
