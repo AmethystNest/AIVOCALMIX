@@ -62,6 +62,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
     const chains = {
       full: [
         ...prep,
+        { name: 'dcBlock', params: { cutoffHz: 5 } }, // always first in the app's chain
         { name: 'highpass', params: { cutoffHz: 90 } },
         { name: 'peakingEq', params: { freqHz: 3000, q: 1, gainDb: 2 } },
         { name: 'deEsser', params: { freqHz: 6500, thresholdDb: -26, ratio: 4 } },
@@ -175,6 +176,10 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
     // 3. Cost of the end check on the usual path (same input, check on vs
     //    off, alternating). The results must be the same samples unless the
     //    check replaced a misbehaving end.
+    // The app's chain starts with dcBlock, which now runs in the app and
+    // leaves no input end in the render, so the check is timed on the same
+    // chain without dcBlock.
+    const noDc = chains.full.filter((st) => st.name !== 'dcBlock');
     out.timing = [];
     for (const [sr, sec, runs] of [[44100, 24, 3], [48000, 24, 3], [48000, 120, 1]]) {
       const L = vocal(sr, sec, 5, 1.0), R = vocal(sr, sec, 77, 0.85);
@@ -182,11 +187,11 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       for (let k = 0; k < runs; k++) {
         globalThis.VM_ONE_GO_CONFIRM = false;
         let t = performance.now();
-        const a = await usual(L, R, sr, fresh(chains.full));
+        const a = await usual(L, R, sr, fresh(noDc));
         off.push((performance.now() - t) / 1000);
         globalThis.VM_ONE_GO_CONFIRM = undefined;
         t = performance.now();
-        const b = await usual(L, R, sr, fresh(chains.full));
+        const b = await usual(L, R, sr, fresh(noDc));
         on.push((performance.now() - t) / 1000);
         const st = out.endChecks[out.endChecks.length - 1];
         const cmp = compare(a, b);
@@ -197,7 +202,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       // full second render of the Mix's first part would cost).
       const firstPart = [];
       {
-        const ch = fresh(chains.full);
+        const ch = fresh(noDc);
         seeded();
         const p = await applyPreProcessingSteps(L, R, sr, ch, null);
         Math.random = realRandom;
@@ -214,6 +219,29 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         firstPartRenderSec: med(firstPart), firstPartPctOfMix: +(100 * med(firstPart) / med(off)).toFixed(1) });
     }
     globalThis.VM_ONE_GO_CONFIRM = undefined;
+    // The app's own chain: dcBlock in the app (no end check) against the
+    // browser's dcBlock node with the end check (the previous version).
+    out.dcTiming = [];
+    for (const [sr, sec, runs] of [[48000, 24, 3], [48000, 120, 1]]) {
+      const L = vocal(sr, sec, 5, 1.0), R = vocal(sr, sec, 77, 0.85);
+      const app = [], browser = [];
+      let cmp = null;
+      for (let k = 0; k < runs; k++) {
+        globalThis.VM_BROWSER_DC_BLOCK = true;
+        let t = performance.now();
+        const a = await usual(L, R, sr, fresh(chains.full));
+        browser.push((performance.now() - t) / 1000);
+        globalThis.VM_BROWSER_DC_BLOCK = undefined;
+        t = performance.now();
+        const b = await usual(L, R, sr, fresh(chains.full));
+        app.push((performance.now() - t) / 1000);
+        cmp = compare(a, b);
+      }
+      const med = (xs) => { const y = xs.slice().sort((p, q) => p - q); return +y[Math.floor(y.length / 2)].toFixed(2); };
+      out.dcTiming.push({ sampleRate: sr, seconds: sec, runs, browserDcWithCheckSec: med(browser), appDcSec: med(app),
+        changePct: +(100 * (med(app) / med(browser) - 1)).toFixed(1), outputChange: cmp });
+    }
+    globalThis.VM_BROWSER_DC_BLOCK = undefined;
     {
       const checks = out.endChecks.filter(Boolean);
       out.endCheckSummary = {
@@ -244,6 +272,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
   console.log('mismatch check:', JSON.stringify(result.mismatch), 'fallback:', JSON.stringify(result.fallback));
   for (const t of result.timing) console.log('usual Mix end check timing:', JSON.stringify(t));
   console.log('usual Mix end checks:', JSON.stringify(result.endCheckSummary));
+  for (const t of result.dcTiming) console.log('usual Mix dcBlock app vs browser:', JSON.stringify(t));
   for (const m of result.memory) console.log('memory:', JSON.stringify(m));
   await browser.close();
   if (result.fails.length) { console.error('FAIL', JSON.stringify(result.fails)); process.exit(1); }

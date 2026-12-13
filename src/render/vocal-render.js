@@ -158,7 +158,9 @@ async function renderChain(sourceSamplesL, sourceSamplesR, sr, chain) {
   if (globalThis.VM_BROWSER_REVERB === true || typeof vmAppConvolveStereoBlocks !== 'function') {
     // ConvolverNode reverb in the graph: a piece rendered on its own is not
     // the same samples as the whole render, so no end check here.
-    return renderChainGraph(sr, chain, sourceSamplesL.length, totalFrames, copyIn(sourceSamplesL, sourceSamplesR));
+    const fill = copyIn(sourceSamplesL, sourceSamplesR);
+    return (await vmRenderWithAppDcBlock(sr, chain, sourceSamplesL.length, totalFrames, fill))
+      || renderChainGraph(sr, chain, sourceSamplesL.length, totalFrames, fill);
   }
   let fill = copyIn(sourceSamplesL, sourceSamplesR);
   let sourceFrames = sourceSamplesL.length;
@@ -191,6 +193,10 @@ async function renderChain(sourceSamplesL, sourceSamplesR, sr, chain) {
 // globalThis.VM_ONE_GO_CONFIRM = false skips the check (timing comparison).
 async function vmRenderFirstStageConfirmed(sr, stageChain, L, R, totalFrames) {
   const fillAll = (buf) => { buf.copyToChannel(L, 0); buf.copyToChannel(R, 1); };
+  // A part that starts with dcBlock gets it from the app (src/dsp/dc-block.js);
+  // its input then lasts the whole render, so there is no input end to check.
+  const viaApp = await vmRenderWithAppDcBlock(sr, stageChain, L.length, totalFrames, fillAll);
+  if (viaApp) return viaApp;
   const out = await renderChainGraph(sr, stageChain, L.length, totalFrames, fillAll);
   if (globalThis.VM_ONE_GO_CONFIRM === false || typeof vmConfirmOneGoSourceEnd !== 'function') return out;
   const stats = await vmConfirmOneGoSourceEnd({

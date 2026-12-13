@@ -147,6 +147,7 @@ async function run(channels, misbehave, extra = {}) {
     wctx.globalThis = wctx;
     vm.createContext(wctx);
     vm.runInContext(fs.readFileSync(path.join(root, 'src/render/split-mix.js'), 'utf8'), wctx);
+    vm.runInContext(fs.readFileSync(path.join(root, 'src/dsp/dc-block.js'), 'utf8'), wctx);
     const channels = 2, sourceFrames = 5300, totalFrames = 5300 + 2 * sr;
     const x = input(channels, sourceFrames, 3);
     const ref = x.map((a) => { const o = new Float32Array(totalFrames); graph(a, sourceFrames, totalFrames, o); return o; });
@@ -175,6 +176,6 @@ async function run(channels, misbehave, extra = {}) {
   const chainFn = sliceFn(renderSrc, 'renderChain');
   assert.match(chainFn, /if \(!reverbAt\.length\) \{\s*return vmRenderFirstStageConfirmed\(sr, chain, sourceSamplesL, sourceSamplesR, totalFrames\);/);
   assert.match(chainFn, /from === 0\s*\? await vmRenderFirstStageConfirmed\(sr, chain\.slice\(0, at\), sourceSamplesL, sourceSamplesR, totalFrames\)/);
-  assert.match(chainFn, /VM_BROWSER_REVERB === true[^}]*return renderChainGraph\(sr, chain,/);
+  assert.match(chainFn, /VM_BROWSER_REVERB === true[^}]*return \(await vmRenderWithAppDcBlock\(sr, chain,[^}]*\|\| renderChainGraph\(sr, chain,/);
   console.log('One-go Mix checks the end of its first part PASS');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -35,7 +35,7 @@ jobs:
                    premaster-memory-regression upload-picker-regression wav-integrity-regression \
                    youtube-master-regression limiter-quality limiter-inplace-equivalence \
                    export-reuse-equivalence premaster-keeps-vocal segmented-export-equivalence \
-                   reference-match-v2-stream-equivalence split-source-end-confirm memory-tidy-regression one-go-source-end-confirm; do
+                   reference-match-v2-stream-equivalence split-source-end-confirm memory-tidy-regression one-go-source-end-confirm app-dc-block; do
             echo "::group::$t"; node "tests/$t.cjs"; echo "::endgroup::"
           done
 
@@ -94,6 +94,8 @@ jobs:
         run: node tests/app-reverb-mix.cjs
       - name: Split Mix render (byte-identical to the usual Mix)
         run: node tests/split-mix-browser.cjs
+      - name: Split Mix with the app's own chain (byte-identical to the usual Mix)
+        run: node tests/app-chain-split-browser.cjs
       - name: Split Harmony render (byte-identical to the usual Harmony)
         run: node tests/split-harmony-browser.cjs
       - name: Segmented export (byte-identical to the usual export)

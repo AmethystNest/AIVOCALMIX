@@ -375,9 +375,21 @@ async function renderSplitMixChain(prepared, sr, chain, onProgress) {
     stats.confirmRenders += st.confirmRenders || 0; stats.confirmRetries += st.confirmRetries || 0;
   };
   let sourceFrames = prepared.sourceFrames;
+  // The first part's dcBlock runs in the app over the whole buffer (input,
+  // then silence), exactly as the usual path does it (src/dsp/dc-block.js);
+  // the rest of that part then reads the whole buffer as its input.
+  const firstPart = chain.slice(0, reverbAt.length ? reverbAt[0] : chain.length);
+  const dcAt = vmLeadingDcBlockIndex(firstPart);
+  let skip = null;
+  if (dcAt >= 0) {
+    skip = firstPart[dcAt];
+    for (let ch = 0; ch < 2; ch++) vmApplyDcBlockInPlace(out.getChannelData(ch), sr, skip.params.cutoffHz);
+    sourceFrames = totalFrames;
+  }
+  const part = (a, b) => chain.slice(a, b).filter((s) => s !== skip);
   let from = 0;
   for (const at of reverbAt) {
-    add(await vmSplitMixGraphStage(out, sr, chain.slice(from, at), sourceFrames, settings, report));
+    add(await vmSplitMixGraphStage(out, sr, part(from, at), sourceFrames, settings, report));
     const params = chain[at].params;
     const impulse = await vmMixReverbImpulse(sr, params);
     await vmApplyMixReverb(out, out, impulse, 1 - params.mix * 0.5);
@@ -385,7 +397,7 @@ async function renderSplitMixChain(prepared, sr, chain, onProgress) {
     from = at + 1;
     done++;
   }
-  add(await vmSplitMixGraphStage(out, sr, chain.slice(from), sourceFrames, settings, report));
+  add(await vmSplitMixGraphStage(out, sr, part(from), sourceFrames, settings, report));
   if (typeof console !== 'undefined') console.log('[split-mix]', stats);
   globalThis.VM_LAST_SPLIT_MIX_STATS = stats;
   return out;
