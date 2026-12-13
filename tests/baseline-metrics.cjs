@@ -229,6 +229,8 @@ async function runOnce(browser, inputs, runTag) {
   const download = async (setup, button = '#btnExport') => {
     await page.locator('.tab-btn[data-screen="export"]').click();
     await setup();
+    // D495: the Retsu premaster card is hidden for now; the export path is still tested.
+    if (button === '#btnExportMaster') await page.evaluate(() => { document.querySelector('.export-card-retsu').hidden = false; });
     const d = page.waitForEvent('download', { timeout: 120000 });
     await page.locator(button).click();
     const file = await d;

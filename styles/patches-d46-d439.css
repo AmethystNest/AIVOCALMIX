@@ -757,6 +757,10 @@ body[data-screen="export"] .export-card-retsu{
   flex-direction:column;
   align-items:stretch;
 }
+/* D495: the card's own display:flex must not show it while it is hidden. */
+body[data-screen="export"] .export-card[hidden]{
+  display:none !important;
+}
 body[data-screen="export"] .export-card-figure{
   display:flex;
   justify-content:center;

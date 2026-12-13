@@ -110,6 +110,8 @@ async function run(browser, useV2, rerenderMix = false) {
     await page.locator('#exportSampleRate').selectOption('44100');
     await page.locator('#exportBitDepth').selectOption('16');
     if (mode !== 'premaster') await page.locator('#exportFinishMode').selectOption(mode);
+    // D495: the Retsu premaster card is hidden for now; the export path is still tested.
+    if (button === '#btnExportMaster') await page.evaluate(() => { document.querySelector('.export-card-retsu').hidden = false; });
     const download = page.waitForEvent('download', { timeout: 180000 });
     await page.locator(button).click();
     const file = await download;
