@@ -298,5 +298,24 @@ async function planFor(targetSr, bitDepth) {
     limits.push(`${bitDepth}bit ${rate}Hz ${(lo / 60).toFixed(2)} min`);
     assert.ok(lo / 60 >= min, `${bitDepth}bit ${rate}Hz allows ${(lo / 60).toFixed(2)} min`);
   }
+  // The same with a reference correction (band EQ v1, FIR v2), printed only.
+  const correctionLimits = [];
+  for (const version of [1, 2]) {
+    for (const [rate, bitDepth] of [[44100, 16], [48000, 16], [48000, 24]]) {
+      let lo = 60, hi = 900;
+      while (hi - lo > 0.5) {
+        const mid = (lo + hi) / 2;
+        const len = Math.round(mid * rate);
+        const plan = {
+          sr: rate, lenF: len, seg: Math.round(d.segmentSec * rate), maxPreroll: Math.round(maxPrerollSec * rate),
+          correction: { version }, correctionPrerolls: d.correctionPrerollSec.map((sec) => Math.round(sec * rate)),
+        };
+        const est = api.estimateSegmentedExportPeakMemory({ length: len, numberOfChannels: 2 }, plan, bitDepth, rate);
+        if (est.peakBytes <= api.getWavExportMemoryLimit()) lo = mid; else hi = mid;
+      }
+      correctionLimits.push(`v${version} ${bitDepth}bit ${rate}Hz ${(lo / 60).toFixed(2)} min`);
+    }
+  }
+  console.log(`iPhone limits with a reference correction: ${correctionLimits.join(', ')}`);
   console.log(`Segmented export equivalence PASS (${cases} exports byte-identical, ${retries} segment retries with a longer run-up, limiter and LUFS streams exact, join failure stops the export; iPhone limits: ${limits.join(', ')})`);
 })().catch((e) => { console.error(e); process.exit(1); });

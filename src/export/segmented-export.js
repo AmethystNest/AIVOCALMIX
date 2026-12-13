@@ -157,11 +157,14 @@ function estimateSegmentedExportPeakMemory(keptSong, plan, bitDepth, targetSampl
   const wavBytes = 44 + targetFrames * 2 * bytesPerSample;
   const windowFrames = plan.seg + plan.maxPreroll;
   let workspaceBytes = 10 * windowFrames * 2 * 4 + 2 * plan.maxPreroll * 2 * 4;
-  if (plan.correction) {
-    // Correction stage: the input history and, for the band EQ, one chunk
-    // with its run-up rendered (input and output); the FIR blocks are small.
+  if (plan.correction && plan.correction.version === 1) {
+    // Band EQ correction: the input history and one chunk with its run-up
+    // rendered (input and output).
     const maxCorrectionPreroll = Math.max.apply(null, plan.correctionPrerolls);
     workspaceBytes += (maxCorrectionPreroll + 3 * plan.seg + 2 * (plan.seg + maxCorrectionPreroll)) * 2 * 4;
+  } else if (plan.correction) {
+    // FIR correction: six FFT arrays and the output of the current pieces.
+    workspaceBytes += 6 * 8192 * 8 + 2 * (plan.seg + 8192) * 2 * 4;
   }
   const peakBytes = Math.ceil((sourceBytes + wavBytes + workspaceBytes) * 1.2);
   return { peakBytes, sourceBytes, wavBytes, workspaceBytes, targetFrames, segmented: true };
