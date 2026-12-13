@@ -28,6 +28,8 @@ async function runCase(browser, name, inputs) {
   await page.waitForFunction(() => document.body.dataset.screen === 'analysis' && !state.isAnalyzing, null, { timeout: 180000 });
   const result = await page.evaluate(async () => {
     const out = { chain: [], rows: [] };
+    if (!state.chain) updateMixChainDisplay();
+    if (!state.chain) throw new Error('no chain after analysis');
     const base = state.chain.map((s) => ({ name: s.name, params: JSON.parse(JSON.stringify(s.params || {})) }));
     out.chain = base.map((s) => s.name + ' ' + JSON.stringify(s.params));
     const vb = state.vocalBuffer;
