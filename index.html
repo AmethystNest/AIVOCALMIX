@@ -25,7 +25,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles/app.css?v=v107b-d495-hide-retsu-master">
+<link rel="stylesheet" href="./styles/app.css?v=v107d-d496-home-start-panel">
 
 
 <!-- v80-D5 STATE STABILITY CONTRACT
@@ -41,13 +41,13 @@
   Rejected outer leaf/vine ornament must not be reintroduced.
   UI-only revisions must not alter DSP code paths.
 -->
-<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107b-d495-hide-retsu-master">
+<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107d-d496-home-start-panel">
 
 
-<script src="./src/ui/hard-reset.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/ui/hard-reset.js?v=v107d-d496-home-start-panel"></script>
 
 
-<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107b-d495-hide-retsu-master">
+<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107d-d496-home-start-panel">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AIVOCALMIX">
 <meta property="og:url" content="https://AmethystNest.github.io/AIVOCALMIX/">
@@ -92,17 +92,35 @@
 
   <section class="screen active" data-screen="home">
     <div class="hero">
-      <div class="eyebrow">歌ってみたMIX / QUALITY EDITION</div>
-      <h2>ボーカルを解析し、<br/>必要な処理だけを選んで馴染ませる。</h2>
+      <div class="eyebrow">NEW MIX</div>
       <div class="hero-detail">
         <div class="hero-detail-copy">
-          <p>固定プリセットではなく、音源解析の結果(明るさ・歯擦音・ダイナミクス・伴奏とのマスキング)から
-          「なぜその処理が必要か」を判断してMIXを組み立てます。すべてブラウザ内のWeb Audio APIで
-          実際に処理します(サーバー送信なし)。</p>
+          <h2 class="home-title"><span>音源を</span><span>入れて</span><span>ください</span></h2>
         </div>
         <div class="hero-character-slot" aria-hidden="true">
           <img class="hero-character" src="./assets/home-mascot-d472.png" alt="">
         </div>
+      </div>
+      <!-- D496: Home starts the work directly; each slot loads into the same Upload input. -->
+      <div class="home-start" id="homeStart">
+        <label class="home-slot" data-target="fileVocal">
+          <input type="file" class="home-slot-input" aria-label="ボーカル音源を選ぶ">
+          <svg class="home-slot-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="home-slot-plus" d="M12 5v14M5 12h14"/><path class="home-slot-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span class="home-slot-text"><span class="home-slot-name">ボーカル</span><span class="home-slot-sub" data-default="WAVがおすすめ">WAVがおすすめ</span></span>
+        </label>
+        <label class="home-slot" data-target="fileInst">
+          <input type="file" class="home-slot-input" aria-label="オケ音源を選ぶ">
+          <svg class="home-slot-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="home-slot-plus" d="M12 5v14M5 12h14"/><path class="home-slot-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span class="home-slot-text"><span class="home-slot-name">オケ</span><span class="home-slot-sub" data-default="伴奏の音源">伴奏の音源</span></span>
+        </label>
+        <label class="home-slot" data-target="fileHarmony">
+          <input type="file" class="home-slot-input" aria-label="ハモリ音源を選ぶ">
+          <svg class="home-slot-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="home-slot-plus" d="M12 5v14M5 12h14"/><path class="home-slot-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span class="home-slot-text"><span class="home-slot-name">ハモリ<span class="home-slot-opt">任意</span></span><span class="home-slot-sub" data-default="あれば重ねて調整">あれば重ねて調整</span></span>
+        </label>
+        <button class="primary home-analyze" id="btnHomeAnalyze" disabled>解析する</button>
+        <div class="status-line home-status" id="homeStatus" role="status" aria-live="polite"></div>
+        <p class="home-local-note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>音はこの端末の中だけで処理します</p>
       </div>
       <canvas id="scope"></canvas>
     </div>
@@ -819,41 +837,41 @@
 </div>
 </div>
 
-<script src="./src/navigation-guard.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/wav-codec.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/render-memory-preflight.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/analysis/spectrum-core.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/analysis/vocal-analysis.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/dsp/sample-dsp.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/loudness.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/sample-peak.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/hq-resampler.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/true-peak.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/dsp/cooperative-dsp.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/dsp/app-convolver.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/dsp/inplace-preprocess.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/harmony/harmony-analysis.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/dsp/dc-block.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/vocal-render.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/split-mix.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/harmony-render.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/split-harmony.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/export/youtube-master.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/export/premaster.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/export/segmented-export.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/split-assembly.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/lean-copies.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/decision/mix-decision.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/reference/reference-match-v2.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/reference/reference-correction.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/upload-decode.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/audio-session.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/app/core-state.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/ui/progress.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/mix-combine.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/analysis/buffer-spectrum.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/export/device-save.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/fx-render.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/navigation-guard.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/audio/wav-codec.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/audio/render-memory-preflight.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/analysis/spectrum-core.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/analysis/vocal-analysis.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/dsp/sample-dsp.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/audio/loudness.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/audio/sample-peak.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/audio/hq-resampler.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/audio/true-peak.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/dsp/cooperative-dsp.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/dsp/app-convolver.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/dsp/inplace-preprocess.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/harmony/harmony-analysis.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/dsp/dc-block.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/render/vocal-render.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/render/split-mix.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/render/harmony-render.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/render/split-harmony.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/export/youtube-master.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/export/premaster.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/export/segmented-export.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/render/split-assembly.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/render/lean-copies.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/decision/mix-decision.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/reference/reference-match-v2.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/reference/reference-correction.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/audio/upload-decode.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/audio/audio-session.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/app/core-state.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/ui/progress.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/audio/mix-combine.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/analysis/buffer-spectrum.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/export/device-save.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/render/fx-render.js?v=v107d-d496-home-start-panel"></script>
 <script id="app-script">
 /* BUILD 2026-retsu-vocalmix-v80-D6-error-boundary */
 /* =========================================================
@@ -2062,6 +2080,8 @@ function enableTab(name) {
 
 /* --- Upload --- */
 
+// D496: each Upload input's loader, so the Home start panel can feed the same path.
+const VM_INPUT_LOADERS = {};
 function setupDrop(dropId, inputId, labelId, waveId, onLoaded, sourceKind, needsMono = true) {
   const drop = document.getElementById(dropId);
   const input = document.getElementById(inputId);
@@ -2190,6 +2210,8 @@ function setupDrop(dropId, inputId, labelId, waveId, onLoaded, sourceKind, needs
     }
   }
 
+  VM_INPUT_LOADERS[inputId] = loadSelectedFile;
+
   drop.addEventListener('click', (event) => {
     // Native file-input clicks bubble to the card; do not reopen the picker.
     if (event.target === input) return;
@@ -2249,6 +2271,61 @@ setupDrop('dropHarmony', 'fileHarmony', 'dropHarmonyLabel', 'waveHarmony', (buf)
   syncFinalHarmonyVolumeSliderDisplay();
   checkHarmonyReady();
 }, 'harmony', false);
+
+// D496: Home start panel. Each slot has its own file input (a real tap opens the
+// picker on iPhone) and hands the file to the Upload input's loader, so loading,
+// checks and memory guards stay the Upload path's. Slot text, loaded/disabled
+// state, the status line and the Analyze button mirror the Upload screen.
+(function vmSetupHomeStart() {
+  const root = document.getElementById('homeStart');
+  if (!root) return;
+  const drops = { fileVocal: ['dropVocal', 'dropVocalLabel'], fileInst: ['dropInst', 'dropInstLabel'], fileHarmony: ['dropHarmony', 'dropHarmonyLabel'] };
+  root.querySelectorAll('.home-slot').forEach((slot) => {
+    const target = slot.dataset.target;
+    const input = slot.querySelector('.home-slot-input');
+    const sub = slot.querySelector('.home-slot-sub');
+    const uploadInput = document.getElementById(target);
+    const drop = document.getElementById(drops[target][0]);
+    const label = document.getElementById(drops[target][1]);
+    if (!input || !sub || !uploadInput || !drop || !label) return;
+    const labelDefault = label.textContent;
+    input.addEventListener('click', (event) => { if (uploadInput.disabled) event.preventDefault(); });
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      try { input.value = ''; } catch (_) {}
+      if (file && !uploadInput.disabled && VM_INPUT_LOADERS[target]) VM_INPUT_LOADERS[target](file);
+    });
+    const sync = () => {
+      const text = label.textContent;
+      sub.textContent = text === labelDefault ? sub.dataset.default : text;
+      slot.classList.toggle('loaded', drop.classList.contains('loaded'));
+      slot.classList.toggle('disabled', !!uploadInput.disabled);
+      input.disabled = !!uploadInput.disabled;
+    };
+    new MutationObserver(sync).observe(label, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(sync).observe(drop, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(sync).observe(uploadInput, { attributes: true, attributeFilter: ['disabled'] });
+    sync();
+  });
+  const uploadStatus = document.getElementById('uploadStatus');
+  const homeStatus = document.getElementById('homeStatus');
+  if (uploadStatus && homeStatus) {
+    const syncStatus = () => {
+      homeStatus.textContent = uploadStatus.textContent;
+      homeStatus.className = 'home-status ' + uploadStatus.className;
+    };
+    new MutationObserver(syncStatus).observe(uploadStatus, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    syncStatus();
+  }
+  const analyze = document.getElementById('btnAnalyze');
+  const homeAnalyze = document.getElementById('btnHomeAnalyze');
+  if (analyze && homeAnalyze) {
+    const syncAnalyze = () => { homeAnalyze.disabled = !!analyze.disabled; };
+    new MutationObserver(syncAnalyze).observe(analyze, { attributes: true, attributeFilter: ['disabled'] });
+    syncAnalyze();
+    homeAnalyze.addEventListener('click', () => { if (!analyze.disabled) analyze.click(); });
+  }
+})();
 
 /* --- Analysis --- */
 function meterHtml(label, value, warn) {
@@ -5804,23 +5881,23 @@ setInterval(() => {
 }, 1000);
 </script>
 
-<script src="./src/pwa/lifecycle.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/pwa/install-prompt.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/pwa/lifecycle.js?v=v107d-d496-home-start-panel"></script>
+<script src="./src/pwa/install-prompt.js?v=v107d-d496-home-start-panel"></script>
 
 
 
-<script src="./src/audio/context-lifecycle.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/context-lifecycle.js?v=v107d-d496-home-start-panel"></script>
 
 
 
-<script src="./src/ui/page-lifecycle.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/ui/page-lifecycle.js?v=v107d-d496-home-start-panel"></script>
 
-<script src="./src/ui/viewport-keyboard.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/ui/viewport-keyboard.js?v=v107d-d496-home-start-panel"></script>
 
-<script src="./src/pwa/mobile-resilience.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/pwa/mobile-resilience.js?v=v107d-d496-home-start-panel"></script>
 
 
-<script src="./src/audio/export-memory-preflight.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/export-memory-preflight.js?v=v107d-d496-home-start-panel"></script>
 
 </body>
 </html>
