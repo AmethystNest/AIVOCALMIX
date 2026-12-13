@@ -35,7 +35,7 @@ jobs:
                    premaster-memory-regression upload-picker-regression wav-integrity-regression \
                    youtube-master-regression limiter-quality limiter-inplace-equivalence \
                    export-reuse-equivalence premaster-keeps-vocal segmented-export-equivalence \
-                   reference-match-v2-stream-equivalence; do
+                   reference-match-v2-stream-equivalence split-source-end-confirm; do
             echo "::group::$t"; node "tests/$t.cjs"; echo "::endgroup::"
           done
 

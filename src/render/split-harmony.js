@@ -82,8 +82,11 @@ function estimateSplitHarmonyPeakMemory(buffer, sr, chain, relation, settings) {
   for (const op of vmSplitHarmonyPhraseOps(relation && relation.phraseTiming, sr, frames)) maxPhrase = Math.max(maxPhrase, op.src1 - op.src0);
   const inputBytes = resampleBytes + maxPhrase * 4 * 2;
   // Mono graph pieces: source and rendered piece, plus the run-up carry
-  // kept twice while it is renewed.
-  const graphBytes = (seg + maxPre) * 4 * 2 + maxPre * 4 * 2;
+  // kept twice while it is renewed. The largest piece is the one where the
+  // input ends, which also takes the tail (rendered two or three times, one
+  // render held at a time).
+  const lastPiece = seg + sr + maxPre;
+  const graphBytes = lastPiece * 4 * 2 + maxPre * 4 * 2;
   // Reverb: the convolver's history and impulse spectra, and the impulse.
   let reverbBytes = 0;
   for (const step of chain || []) {
@@ -293,7 +296,11 @@ async function vmSplitHarmonySegment(x, sourceFrames, sr, chain, settings, stats
   const graph = (part, sf) => vmSplitGraphStage({
     inCh: [view], outCh: [view], sr, sourceFrames: sf, totalFrames, settings, onProgress,
     render: (pf, tf, fill) => renderHarmonyMonoGraph(sr, part, pf, tf, fill),
-  }).then((st) => { stats.pieces += st.pieces; stats.retries += st.retries; });
+  }).then((st) => {
+    stats.pieces += st.pieces; stats.retries += st.retries;
+    stats.confirmRenders = (stats.confirmRenders || 0) + (st.confirmRenders || 0);
+    stats.confirmRetries = (stats.confirmRetries || 0) + (st.confirmRetries || 0);
+  });
   const at = chain.findIndex((s) => s && s.name === 'reverb');
   if (at === -1) return graph(chain, sourceFrames);
   if (globalThis.VM_BROWSER_REVERB === true || typeof vmAppConvolveStereoBlocks !== 'function' ||

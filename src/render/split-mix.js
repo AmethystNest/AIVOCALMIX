@@ -18,6 +18,9 @@
 // longer run-up; a difference that remains stops with VM_SPLIT_MIX_MISMATCH
 // and the caller starts over on the usual path (or reports it when that path
 // does not fit). Nothing is kept from a piece that failed the check.
+// The piece where the input ends is rendered twice and kept only when two
+// renders agree (WebKit sometimes renders the moment after a source ends
+// differently; see vmSplitGraphStage).
 // tests/split-mix-browser.cjs checks the whole result against the usual path.
 //
 // Used only when the usual path would not fit the memory limit (or when
@@ -72,8 +75,11 @@ function estimateSplitMixPeakMemory(buffer, chain, settings) {
   const seg = vmSplitMixFrames(settings.segmentSec, sr);
   const maxPre = Math.max(vmSplitMixFrames(settings.prerollSec, sr), ...(settings.retryPrerollSec || []).map((s) => vmSplitMixFrames(s, sr)));
   // Graph pieces: the source and the rendered piece (stereo), plus the
-  // run-up carry, kept twice while it is renewed.
-  const graphBytes = (seg + maxPre) * 2 * 4 * 2 + maxPre * 2 * 4 * 2;
+  // run-up carry, kept twice while it is renewed. The largest piece is the
+  // one where the input ends, which also takes the tail (it is rendered two
+  // or three times, one render held at a time).
+  const lastPiece = seg + (totalFrames - frames) + maxPre;
+  const graphBytes = lastPiece * 2 * 4 * 2 + maxPre * 2 * 4 * 2;
   // Preprocessing: the chunked band filters' scratch arrays.
   const prepBytes = 8 * VM_INPLACE_CHUNK * 4;
   // Reverb: the convolver's history and impulse spectra, and while the
@@ -122,6 +128,22 @@ async function prepareSplitMixVocal(vocalL, vocalR, sr, chain, onStepProgress) {
 //   behaves as in one go; the last piece takes the input's end and the tail.
 // - render(sourceFrames, totalFrames, fill): renders one piece with the
 //   stage's graph (fill(buffer) writes the piece's input into the source).
+// Fingerprint of a rendered buffer: two independent 32-bit FNV-1a style
+// hashes over the raw sample bits of every channel, and the length.
+function vmSplitBufferPrint(buf) {
+  let h1 = 0x811c9dc5 | 0, h2 = 0x9e3779b9 | 0;
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const d = buf.getChannelData(ch);
+    const u = new Uint32Array(d.buffer, d.byteOffset, d.length);
+    for (let i = 0; i < u.length; i++) {
+      const v = u[i];
+      h1 = Math.imul(h1 ^ v, 0x01000193);
+      h2 = Math.imul(h2 ^ (v >>> 16 | v << 16), 0x85ebca6b) ^ (h2 >>> 13);
+    }
+  }
+  return buf.numberOfChannels + ':' + buf.length + ':' + (h1 >>> 0).toString(16) + ':' + (h2 >>> 0).toString(16);
+}
+
 async function vmSplitGraphStage(opts) {
   const { inCh, outCh, sr, sourceFrames, totalFrames, settings, render, onProgress } = opts;
   const inPlace = inCh[0] === outCh[0];
@@ -141,7 +163,7 @@ async function vmSplitGraphStage(opts) {
     for (let attempt = 0; attempt < prerolls.length; attempt++) {
       const a = Math.max(0, s - prerolls[attempt]);
       const srcEnd = Math.min(sourceFrames, e);
-      const rendered = await render(srcEnd - a, e - a, (buf) => {
+      const fill = (buf) => {
         for (let ch = 0; ch < inCh.length; ch++) {
           const d = buf.getChannelData(ch), x = inCh[ch];
           if (inPlace) {
@@ -152,17 +174,39 @@ async function vmSplitGraphStage(opts) {
             d.set(x.subarray(a, srcEnd), 0);
           }
         }
-      });
-      let same = true;
-      if (s > 0) {
-        for (let ch = 0; ch < outCh.length && same; ch++) {
-          const r = rendered.getChannelData(ch), y = outCh[ch];
-          for (let i = Math.max(a, s - O); i < s; i++) {
-            if (r[i - a] !== y[i]) { same = false; break; }
+      };
+      let rendered = await render(srcEnd - a, e - a, fill);
+      const seamOk = (r) => {
+        if (s === 0) return true;
+        for (let ch = 0; ch < outCh.length; ch++) {
+          const d = r.getChannelData(ch), y = outCh[ch];
+          for (let i = Math.max(a, s - O); i < s; i++) if (d[i - a] !== y[i]) return false;
+        }
+        return true;
+      };
+      let candidate = seamOk(rendered) ? rendered : null;
+      if (candidate && srcEnd < e && opts.confirmSourceEnd !== false) {
+        // The input ends inside this piece. WebKit has been seen to render
+        // the few milliseconds right after a source ends differently now
+        // and then (1 in 14 in a CI measurement; the one-go render matched
+        // every time). Render the piece again and keep it only when two
+        // renders agree; a third render settles a disagreement. Only a
+        // fingerprint of each render is kept, so one render is held at a time.
+        const prints = [vmSplitBufferPrint(candidate)];
+        candidate = null; rendered = null;
+        for (let k = 1; k < 3 && !candidate; k++) {
+          const again = await render(srcEnd - a, e - a, fill);
+          stats.confirmRenders = (stats.confirmRenders || 0) + 1;
+          const fp = vmSplitBufferPrint(again);
+          if (prints.includes(fp) && seamOk(again)) candidate = again;
+          else {
+            prints.push(fp);
+            stats.confirmRetries = (stats.confirmRetries || 0) + 1;
+            if (typeof console !== 'undefined') console.warn('[split-render/source-end-confirm]', { s, preroll: prerolls[attempt] });
           }
         }
       }
-      if (same) { accepted = rendered; acceptedStart = a; break; }
+      if (candidate) { accepted = candidate; acceptedStart = a; break; }
       stats.retries++;
       if (typeof console !== 'undefined') console.warn('[split-render/seam-retry]', { s, preroll: prerolls[attempt] });
     }
@@ -214,8 +258,11 @@ async function renderSplitMixChain(prepared, sr, chain, onProgress) {
   const parts = reverbAt.length + 1;
   let done = 0;
   const report = (f) => { if (onProgress) onProgress((done + f) / parts); };
-  const stats = { pieces: 0, retries: 0 };
-  const add = (st) => { stats.pieces += st.pieces; stats.retries += st.retries; };
+  const stats = { pieces: 0, retries: 0, confirmRenders: 0, confirmRetries: 0 };
+  const add = (st) => {
+    stats.pieces += st.pieces; stats.retries += st.retries;
+    stats.confirmRenders += st.confirmRenders || 0; stats.confirmRetries += st.confirmRetries || 0;
+  };
   let sourceFrames = prepared.sourceFrames;
   let from = 0;
   for (const at of reverbAt) {
