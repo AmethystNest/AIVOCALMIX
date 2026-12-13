@@ -76,6 +76,9 @@ jobs:
         run: node tests/source-replacement-browser.cjs
       - name: Home start panel (loads through Upload, starts Analyze; saves screenshots)
         run: node tests/home-start-browser.cjs
+      - name: Print Home screenshots (temporary)
+        if: always()
+        run: for f in test-output/home-start-*.png; do echo "SHOT-BEGIN $f"; base64 -w 0 "$f"; echo; echo "SHOT-END $f"; done
       - name: Keep Home screenshots
         if: always()
         uses: actions/upload-artifact@v4
