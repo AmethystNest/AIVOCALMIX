@@ -28,6 +28,7 @@ async function runCase(browser, name, inputs) {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { const t = m.text(); if (t.includes('source-end-confirm') || t.includes('one-go-end-confirm')) console.log('page:', t); });
   page.on('dialog', (d) => d.accept());
   await page.addInitScript(() => {
     const random = Math.random;

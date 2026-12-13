@@ -287,11 +287,21 @@ async function vmConfirmOneGoSourceEnd(opts) {
     let first = await render(sourceFrames - a, totalFrames - a, fill);
     stats.renders++;
     if (!seamOk(first)) {
-      if (typeof console !== 'undefined') console.warn('[one-go/source-end-confirm] run-up not settled', { s, preroll: pre });
+      if (typeof console !== 'undefined') {
+        let at = -1;
+        for (let ch = 0; ch < outCh.length && at < 0; ch++) {
+          const d = first.getChannelData(ch), y = outCh[ch];
+          for (let i = Math.max(a, s - O); i < sourceFrames; i++) if (d[i - a] !== y[i]) { at = i; break; }
+        }
+        console.warn('[one-go/source-end-confirm] run-up not settled ' + JSON.stringify({ s, preroll: pre, firstDiffFromSourceEnd: at - sourceFrames }));
+      }
       continue;
     }
     stats.checked = 1;
-    if (sameFrom(first, a, outCh, s, totalFrames)) return stats;
+    if (sameFrom(first, a, outCh, s, totalFrames)) {
+      if (typeof console !== 'undefined') console.warn('[one-go/source-end-confirm] agreed ' + JSON.stringify({ s, sourceFrames, totalFrames }));
+      return stats;
+    }
     {
       // Where and how much the end render differs from the one-go output.
       let firstDiff = -1, maxDiff = 0;
