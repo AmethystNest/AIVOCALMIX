@@ -262,8 +262,7 @@ async function finalizeVocalLevelAgainstInstrumental(vocalBuffer, sr, manualTrim
 async function combineWithInstrumental(buf, ownsBuf) {
   if (!state.instBuffer) return buf; // 伴奏未アップロードならそのまま
   const sr = buf.sampleRate;
-  const instResampled = await resampleIfNeeded(state.instBuffer, sr);
-  let instTreated = await applyInstrumentalTreatment(instResampled, sr);
+  let instTreated = await vmInstrumentalForMix(state.instBuffer, sr);
   // A resampled or treated instrumental is a fresh render for this call; the
   // uploaded one (state.instBuffer) must stay untouched.
   const ownsInst = instTreated !== state.instBuffer;

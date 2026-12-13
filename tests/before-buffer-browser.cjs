@@ -7,6 +7,9 @@
 //     the engine itself varies between two identical renders (Chromium's
 //     compressor), the new render is judged against that measured variation
 //     (plus a 3 dB margin) instead of bit for bit.
+//  3. The instrumental for the Mix (vmInstrumentalForMix) gives the same
+//     samples as resampleIfNeeded + the old treatment render, for every MIX
+//     method, at the same and at another rate.
 //  2. Where Before is made only on request (guarded mode here), a Before over
 //     the Mix memory limit is refused with the minutes that fit; under it,
 //     nothing is refused. Prints the 6-minute peak estimate, old and new.
@@ -86,6 +89,33 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         (cmp.diff > 0 && again.diff > 0 && again.maxDb != null && cmp.maxDb <= again.maxDb + 3);
       if (!within) out.fails.push(c.label);
     }
+    // 3. Instrumental for the Mix vs resampleIfNeeded + the old treatment.
+    async function oldTreat(buf, sr) {
+      const preset = INST_PRESETS[document.getElementById('instTreatment').value] || INST_PRESETS.natural;
+      if (preset.gainDb === 0 && preset.highShelfDb === 0) return buf;
+      const ctx = new OfflineAudioContext(buf.numberOfChannels, buf.length, sr);
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const shelf = ctx.createBiquadFilter();
+      shelf.type = 'highshelf'; shelf.frequency.value = 6000; shelf.gain.value = preset.highShelfDb;
+      const gain = ctx.createGain(); gain.gain.value = Math.pow(10, preset.gainDb / 20);
+      src.connect(shelf); shelf.connect(gain); gain.connect(ctx.destination); src.start();
+      return await ctx.startRendering();
+    }
+    const sel = document.getElementById('instTreatment');
+    const keepTreat = sel.value;
+    out.instRows = [];
+    for (const key of Object.keys(INST_PRESETS)) {
+      sel.value = key;
+      for (const [k, rates] of [[48000, 48000], [44100, 48000], [22050, 48000], [48000, 44100]].entries()) {
+        const inst = buf(rates[0], 6.00011, 2, 500 + k, 140, 0.7);
+        const oldOut = await oldTreat(await resampleIfNeeded(inst, rates[1]), rates[1]);
+        const newOut = await vmInstrumentalForMix(inst, rates[1]);
+        const cmp = compare(oldOut, newOut);
+        out.instRows.push({ method: key, from: rates[0], to: rates[1], frames: newOut.length, ...cmp });
+        if (cmp.diff !== 0) out.fails.push(`instrumental ${key} ${rates[0]}->${rates[1]}`);
+      }
+    }
+    sel.value = keepTreat;
     // 2. Memory check.
     state.resourceMode = 'guarded';
     const limit = getMixPreprocessMemoryLimit();
@@ -111,6 +141,8 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
 
   console.log(`Before buffer vs the old resampled copies (${name}):`);
   result.rows.forEach((r) => console.log(JSON.stringify(r)));
+  console.log(`Instrumental for the Mix vs resample + old treatment (${name}):`);
+  result.instRows.forEach((r) => console.log(JSON.stringify(r)));
   console.log('memory check:', JSON.stringify(result.memory));
   console.log('6-minute 48k Before peak:', JSON.stringify(result.sixMinute48k));
   await browser.close();

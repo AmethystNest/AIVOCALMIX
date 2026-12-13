@@ -1099,14 +1099,13 @@ async function applyInstrumentalTreatment(buf, sr) {
   const preset = INST_PRESETS[key] || INST_PRESETS.natural;
   if (preset.gainDb === 0 && preset.highShelfDb === 0) return buf; // 標準ならそのまま(無駄な再レンダリングを避ける)
 
-  const offlineCtx = new OfflineAudioContext(buf.numberOfChannels, buf.length, sr);
-  // Same-rate input is played directly (no extra full-length copy on phones).
-  let srcBuf = buf;
-  if (buf.sampleRate !== sr) {
-    srcBuf = offlineCtx.createBuffer(buf.numberOfChannels, buf.length, sr);
-    for (let ch = 0; ch < buf.numberOfChannels; ch++) srcBuf.copyToChannel(buf.getChannelData(ch), ch);
-  }
-  const src = offlineCtx.createBufferSource(); src.buffer = srcBuf;
+  // The input is played as it is (no extra full-length copy on phones). An
+  // input at another rate is resampled by its source node inside this render,
+  // over the same length resampleIfNeeded() gives (D491), so callers need not
+  // make a resampled copy first; see vmInstrumentalForMix().
+  const frames = buf.sampleRate === sr ? buf.length : Math.ceil(buf.duration * sr);
+  const offlineCtx = new OfflineAudioContext(buf.numberOfChannels, frames, sr);
+  const src = offlineCtx.createBufferSource(); src.buffer = buf;
 
   const shelf = offlineCtx.createBiquadFilter();
   shelf.type = 'highshelf'; shelf.frequency.value = 6000; shelf.gain.value = preset.highShelfDb;
@@ -1115,6 +1114,16 @@ async function applyInstrumentalTreatment(buf, sr) {
   src.connect(shelf); shelf.connect(gain); gain.connect(offlineCtx.destination);
   src.start();
   return await offlineCtx.startRendering();
+}
+
+// D491: the instrumental at the vocal's rate with the MIX method applied.
+// With a method that changes the sound, an instrumental at another rate goes
+// straight into the treatment render (one new song length instead of two);
+// with 'natural' it is only resampled, as before.
+async function vmInstrumentalForMix(inst, sr) {
+  const preset = INST_PRESETS[document.getElementById('instTreatment').value] || INST_PRESETS.natural;
+  if (preset.gainDb === 0 && preset.highShelfDb === 0) return await resampleIfNeeded(inst, sr);
+  return await applyInstrumentalTreatment(inst, sr);
 }
 
 
@@ -3870,10 +3879,7 @@ document.getElementById('btnPlayInstOnly').addEventListener('click', async () =>
   statusEl.textContent = 'Instrumentalを準備中...';
 
   try {
-    const instResampled = await resampleIfNeeded(instBufferAtStart, sr);
-    if (reviewStale()) return;
-
-    const instTreated = await applyInstrumentalTreatment(instResampled, sr);
+    const instTreated = await vmInstrumentalForMix(instBufferAtStart, sr);
     if (reviewStale()) {
       statusEl.textContent = '音源またはMIX設定が変更されたため、古い試聴結果を破棄しました';
       return;

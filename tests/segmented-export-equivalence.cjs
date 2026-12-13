@@ -94,7 +94,7 @@ for (const f of ['src/analysis/spectrum-core.js', 'src/audio/wav-codec.js', 'src
 vm.runInContext([
   extractConst('INST_PRESETS'),
   ...['enforcePostResampleTruePeakCeiling', 'exportBufferAsWav', 'vmSaveEncodedWav', 'vmPremasterAtTargetRate',
-    'assembleFullSong', 'assembleFullSongUnmastered'].map(extract),
+    'assembleFullSong', 'assembleFullSongUnmastered', 'vmInstrumentalForMix'].map(extract),
 ].join('\n\n'), ctx);
 // Stand-in for applyInstrumentalTreatment: same preset check, then a Float32
 // one-pole high boost per channel (settles like the real high shelf).
