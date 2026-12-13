@@ -282,6 +282,19 @@ async function vmConfirmOneGoSourceEnd(opts) {
     }
     stats.checked = 1;
     if (sameFrom(first, a, outCh, s, totalFrames)) return stats;
+    {
+      // Where and how much the end render differs from the one-go output.
+      let firstDiff = -1, maxDiff = 0;
+      for (let ch = 0; ch < outCh.length; ch++) {
+        const d = first.getChannelData(ch), y = outCh[ch];
+        for (let i = s; i < totalFrames; i++) {
+          const dv = Math.abs(d[i - a] - y[i]);
+          if (dv > 0 || d[i - a] !== y[i]) { if (firstDiff < 0 || i < firstDiff) firstDiff = i; if (dv > maxDiff) maxDiff = dv; }
+        }
+      }
+      stats.diffFromSourceEnd = firstDiff - sourceFrames;
+      stats.maxDiffDb = maxDiff > 0 ? +(20 * Math.log10(maxDiff)).toFixed(1) : null;
+    }
     // The one-go output and the end piece disagree after `s`: a third render settles it.
     const third = await render(sourceFrames - a, totalFrames - a, fill);
     stats.renders++;
@@ -289,10 +302,16 @@ async function vmConfirmOneGoSourceEnd(opts) {
     if (seamOk(third) && tailEqual(first, a, third, a)) {
       for (let ch = 0; ch < outCh.length; ch++) outCh[ch].set(first.getChannelData(ch).subarray(s - a, totalFrames - a), s);
       stats.replaced = true;
+      if (typeof console !== 'undefined') console.warn('[one-go/source-end-confirm] replaced ' + JSON.stringify(stats));
       return stats;
     }
-    if (seamOk(third) && sameFrom(third, a, outCh, s, totalFrames)) return stats;
+    if (seamOk(third) && sameFrom(third, a, outCh, s, totalFrames)) {
+      stats.keptOneGo = true;
+      if (typeof console !== 'undefined') console.warn('[one-go/source-end-confirm] kept ' + JSON.stringify(stats));
+      return stats;
+    }
     stats.unverified = true;
+    if (typeof console !== 'undefined') console.warn('[one-go/source-end-confirm] unverified ' + JSON.stringify(stats));
     return stats;
   }
   stats.unverified = true;

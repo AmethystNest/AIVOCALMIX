@@ -211,6 +211,7 @@ async function runOnce(browser, inputs, runTag) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { const t = m.text(); if (t.includes('source-end-confirm') || t.includes('one-go-end-confirm')) console.log('page:', t); });
   page.on('dialog', d => d.accept());
   const cdp = await context.newCDPSession(page);
   await cdp.send('Performance.enable');
