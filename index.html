@@ -25,7 +25,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles/app.css?v=v110-d493-harmony-end-confirm">
+<link rel="stylesheet" href="./styles/app.css?v=v111-d494-preview-loudness-match">
 
 
 <!-- v80-D5 STATE STABILITY CONTRACT
@@ -41,13 +41,13 @@
   Rejected outer leaf/vine ornament must not be reintroduced.
   UI-only revisions must not alter DSP code paths.
 -->
-<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v110-d493-harmony-end-confirm">
+<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v111-d494-preview-loudness-match">
 
 
-<script src="./src/ui/hard-reset.js?v=v110-d493-harmony-end-confirm"></script>
+<script src="./src/ui/hard-reset.js?v=v111-d494-preview-loudness-match"></script>
 
 
-<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v110-d493-harmony-end-confirm">
+<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v111-d494-preview-loudness-match">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AIVOCALMIX">
 <meta property="og:url" content="https://AmethystNest.github.io/AIVOCALMIX/">
@@ -625,6 +625,10 @@
         <button id="btnBefore" class="active">Before(無加工でただ重ねただけ)</button>
         <button id="btnAfter">After(処理済み・最新段階)</button>
       </div>
+      <label class="sub" for="previewLoudnessMatch" style="display:flex; align-items:center; gap:8px; margin:0 0 10px; cursor:pointer;">
+        <input type="checkbox" id="previewLoudnessMatch">
+        音量をそろえて聴き比べる(再生だけ。書き出しの音は変わりません)
+      </label>
       <div id="waveWrapper" style="position:relative; cursor:pointer;">
         <canvas class="wave" id="wavePreview" style="height:80px; display:block;"></canvas>
         <div id="previewPlayhead" style="position:absolute; top:0; left:0%; width:2px; height:100%; background:#A77FE0; pointer-events:none;"></div>
@@ -818,41 +822,41 @@
 </div>
 </div>
 
-<script src="./src/navigation-guard.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/audio/wav-codec.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/audio/render-memory-preflight.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/analysis/spectrum-core.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/analysis/vocal-analysis.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/dsp/sample-dsp.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/audio/loudness.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/audio/sample-peak.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/audio/hq-resampler.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/audio/true-peak.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/dsp/cooperative-dsp.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/dsp/app-convolver.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/dsp/inplace-preprocess.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/harmony/harmony-analysis.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/dsp/dc-block.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/render/vocal-render.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/render/split-mix.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/render/harmony-render.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/render/split-harmony.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/export/youtube-master.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/export/premaster.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/export/segmented-export.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/render/split-assembly.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/render/lean-copies.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/decision/mix-decision.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/reference/reference-match-v2.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/reference/reference-correction.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/audio/upload-decode.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/audio/audio-session.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/app/core-state.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/ui/progress.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/audio/mix-combine.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/analysis/buffer-spectrum.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/export/device-save.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/render/fx-render.js?v=v110-d493-harmony-end-confirm"></script>
+<script src="./src/navigation-guard.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/audio/wav-codec.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/audio/render-memory-preflight.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/analysis/spectrum-core.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/analysis/vocal-analysis.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/dsp/sample-dsp.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/audio/loudness.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/audio/sample-peak.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/audio/hq-resampler.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/audio/true-peak.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/dsp/cooperative-dsp.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/dsp/app-convolver.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/dsp/inplace-preprocess.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/harmony/harmony-analysis.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/dsp/dc-block.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/render/vocal-render.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/render/split-mix.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/render/harmony-render.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/render/split-harmony.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/export/youtube-master.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/export/premaster.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/export/segmented-export.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/render/split-assembly.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/render/lean-copies.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/decision/mix-decision.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/reference/reference-match-v2.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/reference/reference-correction.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/audio/upload-decode.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/audio/audio-session.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/app/core-state.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/ui/progress.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/audio/mix-combine.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/analysis/buffer-spectrum.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/export/device-save.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/render/fx-render.js?v=v111-d494-preview-loudness-match"></script>
 <script id="app-script">
 /* BUILD 2026-retsu-vocalmix-v80-D6-error-boundary */
 /* =========================================================
@@ -4517,6 +4521,74 @@ document.getElementById('waveWrapper').addEventListener('click', (evt) => {
   playFrom(buf, seekSec);
 });
 
+// D494: loudness-matched Before/After listening (Preview player only).
+// A louder result often sounds "better" just because it is louder, so with the
+// option on, whichever of Before and After is louder is turned down to the
+// quieter one's integrated loudness (BS.1770, same meter as Export). It is
+// never turned up, so nothing can clip. Only the playback gain changes:
+// rendered buffers, the waveform and every export stay as they are.
+const vmPreviewLufsCache = new WeakMap();
+let vmPreviewGainNode = null;
+let vmPreviewGainCtx = null;
+let vmPreviewMainSource = null; // the Preview song player's current source
+function vmPreviewLoudnessMatchOn() {
+  const el = document.getElementById('previewLoudnessMatch');
+  return !!(el && el.checked);
+}
+async function vmPreviewBufferLufs(buffer) {
+  if (vmPreviewLufsCache.has(buffer)) return vmPreviewLufsCache.get(buffer);
+  const channels = [];
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) channels.push(buffer.getChannelData(ch));
+  // A mono buffer is played on both speakers, so it is measured as such.
+  if (channels.length === 1) channels.push(channels[0]);
+  const result = await computeIntegratedLufsCooperative(channels, buffer.sampleRate);
+  const lufs = result && Number.isFinite(result.lufs) ? result.lufs : -Infinity;
+  vmPreviewLufsCache.set(buffer, lufs);
+  return lufs;
+}
+// Gain (dB, never above 0) that brings `self` down to the quieter of the two.
+function vmPreviewMatchGainDb(selfLufs, beforeLufs, afterLufs) {
+  if (![selfLufs, beforeLufs, afterLufs].every(Number.isFinite)) return 0;
+  return Math.min(0, Math.min(beforeLufs, afterLufs) - selfLufs);
+}
+// Returns { gainDb, note } for a Preview playback of `buffer`, or null when
+// the option is off or the buffer is not the Before/After song.
+async function vmPreviewMatchFor(buffer) {
+  if (!vmPreviewLoudnessMatchOn() || !buffer) return null;
+  const after = getLatestSongBuffer();
+  if (buffer !== after && buffer !== state.beforeBuffer) return null;
+  if (!state.beforeBuffer) {
+    if (state.isRendering || state.isAnalyzing || state.isExporting) {
+      return { gainDb: 0, note: '処理中のため音量はそろえていません' };
+    }
+    try {
+      await ensureBeforeBuffer();
+    } catch (e) {
+      return { gainDb: 0, note: `Before比較音源を作れないため音量はそろえていません(${e.message})` };
+    }
+  }
+  const before = state.beforeBuffer;
+  if (!before || !after) return { gainDb: 0, note: '' };
+  const beforeLufs = await vmPreviewBufferLufs(before);
+  const afterLufs = await vmPreviewBufferLufs(after);
+  const selfLufs = buffer === after ? afterLufs : beforeLufs;
+  if (!Number.isFinite(beforeLufs) || !Number.isFinite(afterLufs)) {
+    return { gainDb: 0, note: '無音のため音量はそろえていません' };
+  }
+  const gainDb = vmPreviewMatchGainDb(selfLufs, beforeLufs, afterLufs);
+  return { gainDb, note: `音量そろえ ${gainDb.toFixed(1)}dB (Before ${beforeLufs.toFixed(1)} / After ${afterLufs.toFixed(1)} LUFS)` };
+}
+function vmPreviewGainInput(gainDb) {
+  if (!vmPreviewGainNode || vmPreviewGainCtx !== audioCtx) {
+    try { if (vmPreviewGainNode) vmPreviewGainNode.disconnect(); } catch (_) {}
+    vmPreviewGainNode = audioCtx.createGain();
+    vmPreviewGainNode.connect(audioCtx.destination);
+    vmPreviewGainCtx = audioCtx;
+  }
+  vmPreviewGainNode.gain.value = Math.pow(10, gainDb / 20);
+  return vmPreviewGainNode;
+}
+
 // buffer: 再生するAudioBuffer。display: {statusId,timeId,progressFillId,playheadId}
 // (省略時はPreviewタブの表示を使う)。statusText: 再生中に表示する文言(省略時は
 // Before/Afterの既定文言)。
@@ -4553,11 +4625,29 @@ async function playFrom(buffer, offsetSec, display, statusText) {
     }
     return;
   }
+  let match = null;
+  if (display === DEFAULT_PLAYER_DISPLAY && vmPreviewLoudnessMatchOn()) {
+    if (statusEl) { statusEl.textContent = '音量をそろえる準備中...'; statusEl.className = 'status-line busy'; }
+    try {
+      match = await vmPreviewMatchFor(buffer);
+    } catch (e) {
+      console.warn('[preview/loudness-match]', e);
+      match = { gainDb: 0, note: '音量をそろえられませんでした' };
+    }
+    if (state.playbackGeneration !== generation ||
+        state.sourceRevision !== sourceRevisionAtPlay ||
+        state.renderConfigRevision !== configRevisionAtPlay ||
+        state.fxConfigRevision !== fxRevisionAtPlay) return;
+  }
   const off = Math.max(0, Math.min(offsetSec || 0, Math.max(buffer.duration - 0.02, 0)));
   let src;
   try {
     src = audioCtx.createBufferSource();
-    src.buffer = buffer; src.connect(audioCtx.destination); src.start(0, off);
+    src.buffer = buffer;
+    // Without a gain to apply the graph is exactly as before (source straight
+    // to the speakers).
+    src.connect(match && match.gainDb < 0 ? vmPreviewGainInput(match.gainDb) : audioCtx.destination);
+    src.start(0, off);
   } catch (e) {
     try { if (src) src.disconnect(); } catch (_) {}
     if (statusEl) {
@@ -4569,8 +4659,10 @@ async function playFrom(buffer, offsetSec, display, statusText) {
   state.playingSource = src;
   state.playbackStartCtxTime = audioCtx.currentTime;
   state.playbackOffset = off;
+  vmPreviewMainSource = display === DEFAULT_PLAYER_DISPLAY ? src : null;
   const defaultStatus = `再生中: ${state.previewMode === 'after' ? 'After(処理済み・Vocal+Harmony+Inst)' : 'Before(無加工でただ重ねただけ)'}`;
-  if (statusEl) { statusEl.textContent = statusText || defaultStatus; statusEl.className = 'status-line'; }
+  const matchNote = match && match.note ? ` / ${match.note}` : '';
+  if (statusEl) { statusEl.textContent = (statusText || defaultStatus) + matchNote; statusEl.className = 'status-line'; }
   const timeEl = document.getElementById(display.timeId);
   if (timeEl) timeEl.textContent = `${formatTime(off)} / ${formatTime(buffer.duration)}`;
   updatePlayheadVisual(off, buffer.duration, display);
@@ -4588,6 +4680,14 @@ async function playFrom(buffer, offsetSec, display, statusText) {
     }
   };
 }
+// Turning the option on or off while the Preview song plays continues from the
+// same place with the new level. Stem review players are not affected.
+document.getElementById('previewLoudnessMatch').addEventListener('change', () => {
+  const buf = currentBufferForMode();
+  if (state.playingSource && state.playingSource === vmPreviewMainSource && buf && state.playingSource.buffer === buf) {
+    playFrom(buf, currentPlaybackPosition());
+  }
+});
 function switchPreviewMode(mode) {
   const wasPlaying = !!state.playingSource;
   const pos = currentPlaybackPosition();
@@ -5747,7 +5847,7 @@ const VM_PREF_IDS=Object.freeze([
   'vocalThickenDelay','vocalReverbTailGate','vocalClipRepair','harmonyPreset','instTreatment',
   'fxTarget','fxReverbMix','fxReverbDecay','fxReverbType','fxDelayTime','fxDelayFeedback','fxDelayMix',
   'fxDoublerOn','fxDoublerDepth','fxDriveOn','fxDriveAmount','fxDriveCharacter',
-  'refMatchAmount','exportBitDepth','exportSampleRate','exportFinishMode'
+  'refMatchAmount','exportBitDepth','exportSampleRate','exportFinishMode','previewLoudnessMatch'
 ]);
 function vmReadPrefs() {
   try {
@@ -5833,23 +5933,23 @@ setInterval(() => {
 }, 1000);
 </script>
 
-<script src="./src/pwa/lifecycle.js?v=v110-d493-harmony-end-confirm"></script>
-<script src="./src/pwa/install-prompt.js?v=v110-d493-harmony-end-confirm"></script>
+<script src="./src/pwa/lifecycle.js?v=v111-d494-preview-loudness-match"></script>
+<script src="./src/pwa/install-prompt.js?v=v111-d494-preview-loudness-match"></script>
 
 
 
-<script src="./src/audio/context-lifecycle.js?v=v110-d493-harmony-end-confirm"></script>
+<script src="./src/audio/context-lifecycle.js?v=v111-d494-preview-loudness-match"></script>
 
 
 
-<script src="./src/ui/page-lifecycle.js?v=v110-d493-harmony-end-confirm"></script>
+<script src="./src/ui/page-lifecycle.js?v=v111-d494-preview-loudness-match"></script>
 
-<script src="./src/ui/viewport-keyboard.js?v=v110-d493-harmony-end-confirm"></script>
+<script src="./src/ui/viewport-keyboard.js?v=v111-d494-preview-loudness-match"></script>
 
-<script src="./src/pwa/mobile-resilience.js?v=v110-d493-harmony-end-confirm"></script>
+<script src="./src/pwa/mobile-resilience.js?v=v111-d494-preview-loudness-match"></script>
 
 
-<script src="./src/audio/export-memory-preflight.js?v=v110-d493-harmony-end-confirm"></script>
+<script src="./src/audio/export-memory-preflight.js?v=v111-d494-preview-loudness-match"></script>
 
 </body>
 </html>

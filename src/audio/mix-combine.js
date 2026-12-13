@@ -97,6 +97,10 @@ async function gatedRmsDbCooperative(samples, sr, frameMs) {
   const frameSize = Math.max(1, Math.round(sr * frameMs / 1000));
   const n = samples.length;
   const chunkSize = 131072;
+  // Same frame yield spacing as gatedRmsDbFromAudioBufferCooperative. This was
+  // referenced without being declared (a ReferenceError on first use); the
+  // function has no callers today, so nothing ran into it.
+  const frameYieldMask = 31;
 
   let peak = 0;
   for (let start = 0; start < n; start += chunkSize) {
