@@ -203,8 +203,18 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         on.push((performance.now() - t) / 1000);
         const st = out.endChecks[out.endChecks.length - 1];
         const cmp = compare(a, b);
-        if (cmp.diffSamples !== 0 && !(st && st.replaced)) out.fails.push({ test: 'end check changed samples', sr, sec, ...cmp, st });
-        if (cmp.diffSamples !== 0) out.timing.push({ note: 'end check replaced a differing end', sr, sec, ...cmp });
+        if (cmp.diffSamples !== 0 && !(st && st.replaced)) {
+          // WebKit sometimes renders the end of the input differently in the
+          // render without the check (seen at -1.6 dB). One more render
+          // without the check tells that apart from the check changing
+          // samples: the checked result must match it.
+          globalThis.VM_ONE_GO_CONFIRM = false;
+          const a2 = await usual(L, R, sr, fresh(noDc));
+          globalThis.VM_ONE_GO_CONFIRM = undefined;
+          const cmp2 = compare(a2, b);
+          if (cmp2.diffSamples !== 0) out.fails.push({ test: 'end check changed samples', sr, sec, ...cmp, again: cmp2, st });
+          else out.timing.push({ note: 'render without the check differed once; a second one matches the checked result', sr, sec, ...cmp });
+        } else if (cmp.diffSamples !== 0) out.timing.push({ note: 'end check replaced a differing end', sr, sec, ...cmp });
       }
       // For comparison: one more render of the whole first graph part (what a
       // full second render of the Mix's first part would cost).

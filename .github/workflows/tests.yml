@@ -108,6 +108,8 @@ jobs:
         run: node tests/lean-copies-browser.cjs
       - name: FX render plays the source directly (same samples as the old copies)
         run: node tests/fx-render-browser.cjs
+      - name: Before and the Mix instrumental play stems at another rate directly (same samples)
+        run: node tests/before-buffer-browser.cjs
       - name: Reference correction limiter writes into the corrected buffer (same samples)
         run: node tests/reference-correction-memory-browser.cjs
       - name: Segmented export with a reference correction (byte-identical to the usual export)
