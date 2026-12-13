@@ -1907,6 +1907,16 @@ body[data-screen="home"] .hero h2{
   min-height:52px;
   font-size:16px;
 }
+.home-analyze:disabled{
+  opacity:.42 !important;
+  box-shadow:none !important;
+  cursor:not-allowed;
+}
+/* Break the title only between phrases (音源を / 入れて / ください). */
+.home-title > span{
+  display:inline-block;
+  white-space:nowrap;
+}
 .home-status:empty{
   display:none;
 }

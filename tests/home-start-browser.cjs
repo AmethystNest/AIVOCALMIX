@@ -37,6 +37,13 @@ function wav(freq) {
     assert.equal(await page.locator('#homeStart .home-slot').count(), 3);
     assert.equal(await page.locator('#btnHomeAnalyze').isDisabled(), true, 'Home Analyze enabled with no stems');
     assert.equal(await page.locator('#homeStart').isVisible(), true);
+    assert.equal(await page.locator('.home-title').textContent(), '音源を入れてください');
+    // The title breaks only between its phrases, never inside one.
+    for (const part of await page.locator('.home-title > span').all()) {
+      const lines = await part.evaluate(el => el.getClientRects().length);
+      assert.equal(lines, 1, 'Home title phrase split across lines');
+    }
+    assert.ok(Number(await page.locator('#btnHomeAnalyze').evaluate(el => getComputedStyle(el).opacity)) < 0.6, 'disabled Home Analyze looks enabled');
     for (const slot of await page.locator('#homeStart .home-slot-input').all()) {
       assert.equal(await slot.getAttribute('accept'), null, 'Home picker restricts the iOS file types');
     }
@@ -57,6 +64,7 @@ function wav(freq) {
 
     await page.locator('.home-slot[data-target="fileInst"] .home-slot-input').setInputFiles({ name: 'inst.wav', mimeType: 'audio/wav', buffer: wav(220) });
     await page.waitForFunction(() => !!state.instBuffer && !document.querySelector('#btnHomeAnalyze').disabled);
+    assert.equal(Number(await page.locator('#btnHomeAnalyze').evaluate(el => getComputedStyle(el).opacity)), 1, 'enabled Home Analyze looks dimmed');
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, `home-start-${name}-loaded.png`) });
 
