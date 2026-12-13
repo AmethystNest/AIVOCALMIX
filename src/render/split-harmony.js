@@ -75,9 +75,11 @@ function estimateSplitHarmonyPeakMemory(buffer, sr, chain, relation, settings) {
   const stereoBytes = widenFrames * 2 * 4;
   const seg = vmSplitMixFrames(settings.segmentSec, sr);
   const maxPre = Math.max(vmSplitMixFrames(settings.prerollSec, sr), ...(settings.retryPrerollSec || []).map((s) => vmSplitMixFrames(s, sr)));
-  // Input: a resampled copy (and the resampler's own) when the rates differ;
+  // Input: a resampled copy (and the resampler's own) when the rates differ,
+  // mono for a stereo stem (vmResampleToMono downmixes in the render);
   // the phrase timing's source copies (one phrase, plus the few kept early).
-  const resampleBytes = buffer.sampleRate === sr ? 0 : frames * Math.max(1, buffer.numberOfChannels) * 4 * 2;
+  const resampledChannels = buffer.numberOfChannels === 2 ? 1 : Math.max(1, buffer.numberOfChannels);
+  const resampleBytes = buffer.sampleRate === sr ? 0 : frames * resampledChannels * 4 * 2;
   let maxPhrase = 0;
   for (const op of vmSplitHarmonyPhraseOps(relation && relation.phraseTiming, sr, frames)) maxPhrase = Math.max(maxPhrase, op.src1 - op.src0);
   const inputBytes = resampleBytes + maxPhrase * 4 * 2;
@@ -266,11 +268,11 @@ async function vmStreamingLinkedLimiterInPlace(channels, sr, ceilingDb, lookahea
 }
 
 // Step 1: the mono buffer with the timing-corrected Harmony in it
-// (resampleIfNeeded, monoFromAudioBuffer, shiftSamplesNoStretch,
+// (vmResampleToMono, monoFromAudioBuffer, shiftSamplesNoStretch,
 // applyPhraseTimingCorrection of the usual path).
 async function prepareSplitHarmony(harmonyBuffer, sr, chain, relation) {
   const layout = vmSplitHarmonyLayout(harmonyBuffer, sr, chain);
-  let src = await resampleIfNeeded(harmonyBuffer, sr);
+  let src = await vmResampleToMono(harmonyBuffer, sr);
   const n = src.length;
   const out = vmSplitHarmonyMonoSamples(n + (layout.processedFrames - layout.frames), sr);
   if (src.numberOfChannels === 1) {

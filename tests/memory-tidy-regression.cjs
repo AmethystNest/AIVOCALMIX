@@ -79,6 +79,7 @@ async function runHarmony(lean) {
     state: { vocalBuffer, harmonyBuffer: { length: n }, vocalAnalysis: { rmsDbfs: -20 }, sourceRevision: 3, vocalSamples: null, _harmonyAnalysisCache: null },
     vmReleaseAnalysisMono: () => lean,
     resampleIfNeeded: async (b) => b,
+    vmResampleToMono: async (b) => b,
     buildHarmonyAnalysisProxyFromBuffer: async (mono) => { seen.push(mono); return { main: mono, harmony: mono, sr: 16000 }; },
     analyzeHarmonySummary: async () => ({ rmsDbfs: -24 }),
     analyzeHarmonyRelationship: async () => ({ presenceRatio: 1, timing: null, phraseTiming: null }),
