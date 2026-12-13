@@ -375,18 +375,17 @@ async function renderSplitMixChain(prepared, sr, chain, onProgress) {
     stats.confirmRenders += st.confirmRenders || 0; stats.confirmRetries += st.confirmRetries || 0;
   };
   let sourceFrames = prepared.sourceFrames;
-  // The first part's dcBlock runs in the app over the whole buffer (input,
-  // then silence), exactly as the usual path does it (src/dsp/dc-block.js);
-  // the rest of that part then reads the whole buffer as its input.
+  // The first part's leading filters (dcBlock, highpass...) run in the app
+  // over the whole buffer (input, then silence), exactly as the usual path
+  // does it (src/dsp/dc-block.js); the rest of that part then reads the
+  // whole buffer as its input.
   const firstPart = chain.slice(0, reverbAt.length ? reverbAt[0] : chain.length);
-  const dcAt = vmLeadingDcBlockIndex(firstPart);
-  let skip = null;
-  if (dcAt >= 0) {
-    skip = firstPart[dcAt];
-    for (let ch = 0; ch < 2; ch++) vmApplyDcBlockInPlace(out.getChannelData(ch), sr, skip.params.cutoffHz);
+  const skip = vmLeadingAppFilters(firstPart);
+  if (skip.length) {
+    for (let ch = 0; ch < 2; ch++) vmApplyAppFiltersInPlace(out.getChannelData(ch), sr, skip);
     sourceFrames = totalFrames;
   }
-  const part = (a, b) => chain.slice(a, b).filter((s) => s !== skip);
+  const part = (a, b) => chain.slice(a, b).filter((s) => !skip.includes(s));
   let from = 0;
   for (const at of reverbAt) {
     add(await vmSplitMixGraphStage(out, sr, part(from, at), sourceFrames, settings, report));

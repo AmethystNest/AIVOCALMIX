@@ -122,6 +122,14 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       }
       return { diffSamples: diff, firstDiff: first, maxDiffDb: maxDiff > 0 ? +(20 * Math.log10(maxDiff)).toFixed(1) : null };
     }
+    function compareRange(a, b, from, to) {
+      let diff = 0, max = 0, at = -1;
+      for (let ch = 0; ch < 2; ch++) {
+        const x = a.getChannelData(ch), y = b.getChannelData(ch);
+        for (let i = from; i < to; i++) { const d = Math.abs(x[i] - y[i]); if (d > 0) { diff++; if (d > max) { max = d; at = i; } } }
+      }
+      return { diffSamples: diff, maxDiffDb: max > 0 ? +(20 * Math.log10(max)).toFixed(1) : null, atSec: at < 0 ? null : +(at / a.sampleRate).toFixed(3) };
+    }
     const settingsList = {
       short: { segmentSec: 2, prerollSec: 3, retryPrerollSec: [6], checkSec: 0.25 },
       default: true,
@@ -179,7 +187,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
     // The app's chain starts with dcBlock, which now runs in the app and
     // leaves no input end in the render, so the check is timed on the same
     // chain without dcBlock.
-    const noDc = chains.full.filter((st) => st.name !== 'dcBlock');
+    const noDc = chains.full.filter((st) => !['dcBlock', 'highpass', 'lowpass', 'peakingEq'].includes(st.name));
     out.timing = [];
     for (const [sr, sec, runs] of [[44100, 24, 3], [48000, 24, 3], [48000, 120, 1]]) {
       const L = vocal(sr, sec, 5, 1.0), R = vocal(sr, sec, 77, 0.85);
@@ -235,7 +243,13 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         t = performance.now();
         const b = await usual(L, R, sr, fresh(chains.full));
         app.push((performance.now() - t) / 1000);
-        cmp = compare(a, b);
+        cmp = { beforeInputEnd: compareRange(a, b, 0, L.length), afterInputEnd: compareRange(a, b, L.length, a.length) };
+        if (k === runs - 1) {
+          globalThis.VM_APP_FILTER_SCOPE = 'dc';
+          const c = await usual(L, R, sr, fresh(chains.full));
+          globalThis.VM_APP_FILTER_SCOPE = undefined;
+          cmp.dcOnlyVsAllFilters = { beforeInputEnd: compareRange(c, b, 0, L.length), afterInputEnd: compareRange(c, b, L.length, c.length) };
+        }
       }
       const med = (xs) => { const y = xs.slice().sort((p, q) => p - q); return +y[Math.floor(y.length / 2)].toFixed(2); };
       out.dcTiming.push({ sampleRate: sr, seconds: sec, runs, browserDcWithCheckSec: med(browser), appDcSec: med(app),
