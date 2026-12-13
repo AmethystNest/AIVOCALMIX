@@ -20,7 +20,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
   await page.waitForTimeout(800);
 
   const result = await page.evaluate(async () => {
-    const out = { rows: [], fails: [] };
+    const out = { rows: [], fails: [], endChecks: [] };
     function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
     function vocal(sr, seconds, seed, gain) {
       const r = rng(seed);
@@ -92,7 +92,10 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       seeded();
       try {
         const p = await applyPreProcessingSteps(L, R, sr, chain, null);
-        return await renderChain(p.left, p.right, sr, chain);
+        globalThis.VM_LAST_ONE_GO_CONFIRM = null;
+        const buf = await renderChain(p.left, p.right, sr, chain);
+        out.endChecks.push(globalThis.VM_LAST_ONE_GO_CONFIRM);
+        return buf;
       } finally { Math.random = realRandom; }
     }
     async function split(L, R, sr, chain, settings) {
@@ -169,7 +172,44 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       }
     }
 
-    // 3. Memory estimates for a 6-minute song (typical chain).
+    // 3. Cost of the end check on the usual path (same input, check on vs
+    //    off, alternating). The results must be the same samples unless the
+    //    check replaced a misbehaving end.
+    out.timing = [];
+    for (const [sr, sec, runs] of [[44100, 24, 3], [48000, 24, 3], [48000, 120, 1]]) {
+      const L = vocal(sr, sec, 5, 1.0), R = vocal(sr, sec, 77, 0.85);
+      const on = [], off = [];
+      for (let k = 0; k < runs; k++) {
+        globalThis.VM_ONE_GO_CONFIRM = false;
+        let t = performance.now();
+        const a = await usual(L, R, sr, fresh(chains.full));
+        off.push((performance.now() - t) / 1000);
+        globalThis.VM_ONE_GO_CONFIRM = undefined;
+        t = performance.now();
+        const b = await usual(L, R, sr, fresh(chains.full));
+        on.push((performance.now() - t) / 1000);
+        const st = out.endChecks[out.endChecks.length - 1];
+        const cmp = compare(a, b);
+        if (cmp.diffSamples !== 0 && !(st && st.replaced)) out.fails.push({ test: 'end check changed samples', sr, sec, ...cmp, st });
+        if (cmp.diffSamples !== 0) out.timing.push({ note: 'end check replaced a differing end', sr, sec, ...cmp });
+      }
+      const med = (xs) => { const y = xs.slice().sort((p, q) => p - q); return +y[Math.floor(y.length / 2)].toFixed(2); };
+      out.timing.push({ sampleRate: sr, seconds: sec, runs, withoutCheckSec: med(off), withCheckSec: med(on),
+        extraSec: +(med(on) - med(off)).toFixed(2), extraPct: +(100 * (med(on) / med(off) - 1)).toFixed(1) });
+    }
+    globalThis.VM_ONE_GO_CONFIRM = undefined;
+    {
+      const checks = out.endChecks.filter(Boolean);
+      out.endCheckSummary = {
+        checked: checks.length,
+        extraRenders: checks.reduce((n, c) => n + c.renders, 0),
+        replaced: checks.filter((c) => c.replaced).length,
+        unverified: checks.filter((c) => c.unverified).length,
+      };
+      if (!checks.length || checks.every((c) => c.unverified)) out.fails.push({ test: 'end check never confirmed', ...out.endCheckSummary });
+    }
+
+    // 4. Memory estimates for a 6-minute song (typical chain).
     out.memory = [];
     for (const sr of [44100, 48000]) {
       const fake = { sampleRate: sr, length: sr * 360, duration: 360, numberOfChannels: 2 };
@@ -186,6 +226,8 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
   console.log(`Split Mix render vs usual (${name}):`);
   for (const r of result.rows) console.log(JSON.stringify(r));
   console.log('mismatch check:', JSON.stringify(result.mismatch), 'fallback:', JSON.stringify(result.fallback));
+  for (const t of result.timing) console.log('usual Mix end check timing:', JSON.stringify(t));
+  console.log('usual Mix end checks:', JSON.stringify(result.endCheckSummary));
   for (const m of result.memory) console.log('memory:', JSON.stringify(m));
   await browser.close();
   if (result.fails.length) { console.error('FAIL', JSON.stringify(result.fails)); process.exit(1); }

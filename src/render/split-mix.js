@@ -235,6 +235,70 @@ async function vmSplitGraphStage(opts) {
   return stats;
 }
 
+// The usual (one-go) render has the same WebKit risk around the moment its
+// input ends (seen in CI: the usual Mix differed by -1.3 dB right after the
+// vocal ended while two split renders agreed). After a one-go stage render,
+// render only its end again as one piece: a run-up before `s` (one second
+// before the input ends), the input's end and the tail. If that piece's
+// run-up end matches the one-go output (the graph has settled) and its part
+// from `s` on matches too, two renders agree and nothing changes. If the part
+// from `s` differs, a third render settles it: the version two renders agree
+// on is kept (written over the one-go output from `s`). When the run-up never
+// settles, or all three differ, the one-go output is kept as before
+// (stats.unverified). Only the end piece is held besides the output.
+async function vmConfirmOneGoSourceEnd(opts) {
+  const { inCh, outCh, sr, sourceFrames, totalFrames, render } = opts;
+  const settings = opts.settings || vmSplitMixSettings();
+  const stats = { checked: 0, renders: 0, replaced: false, unverified: false };
+  if (!(sourceFrames > 0 && sourceFrames < totalFrames)) return stats;
+  const O = vmSplitMixFrames(settings.checkSec, sr);
+  const s = Math.max(0, VM_SPLIT_MIX_QUANTUM * Math.floor((sourceFrames - sr) / VM_SPLIT_MIX_QUANTUM));
+  const prerolls = [settings.prerollSec, ...(settings.retryPrerollSec || [])].map((x) => vmSplitMixFrames(x, sr));
+  const sameFrom = (r, a, x, from, to) => {
+    for (let ch = 0; ch < x.length; ch++) {
+      const d = r.getChannelData(ch), y = x[ch];
+      for (let i = from; i < to; i++) if (d[i - a] !== y[i]) return false;
+    }
+    return true;
+  };
+  const tailEqual = (r1, a1, r2, a2) => {
+    for (let ch = 0; ch < outCh.length; ch++) {
+      const d1 = r1.getChannelData(ch), d2 = r2.getChannelData(ch);
+      for (let i = s; i < totalFrames; i++) if (d1[i - a1] !== d2[i - a2]) return false;
+    }
+    return true;
+  };
+  for (const pre of prerolls) {
+    const a = Math.max(0, s - pre);
+    const fill = (buf) => {
+      for (let ch = 0; ch < inCh.length; ch++) buf.getChannelData(ch).set(inCh[ch].subarray(a, sourceFrames), 0);
+    };
+    const seamOk = (r) => sameFrom(r, a, outCh, Math.max(a, s - O), s);
+    const first = await render(sourceFrames - a, totalFrames - a, fill);
+    stats.renders++;
+    if (!seamOk(first)) {
+      if (typeof console !== 'undefined') console.warn('[one-go/source-end-confirm] run-up not settled', { s, preroll: pre });
+      continue;
+    }
+    stats.checked = 1;
+    if (sameFrom(first, a, outCh, s, totalFrames)) return stats;
+    // The one-go output and the end piece disagree after `s`: a third render settles it.
+    const third = await render(sourceFrames - a, totalFrames - a, fill);
+    stats.renders++;
+    if (typeof console !== 'undefined') console.warn('[one-go/source-end-confirm] end differs, rendering again', { s });
+    if (seamOk(third) && tailEqual(first, a, third, a)) {
+      for (let ch = 0; ch < outCh.length; ch++) outCh[ch].set(first.getChannelData(ch).subarray(s - a, totalFrames - a), s);
+      stats.replaced = true;
+      return stats;
+    }
+    if (seamOk(third) && sameFrom(third, a, outCh, s, totalFrames)) return stats;
+    stats.unverified = true;
+    return stats;
+  }
+  stats.unverified = true;
+  return stats;
+}
+
 // One browser-graph part of the Vocal chain, rendered piece by piece over `out`.
 async function vmSplitMixGraphStage(out, sr, chain, sourceFrames, settings, onProgress) {
   const ch = [out.getChannelData(0), out.getChannelData(1)];

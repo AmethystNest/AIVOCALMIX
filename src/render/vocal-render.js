@@ -152,14 +152,23 @@ async function renderChain(sourceSamplesL, sourceSamplesR, sr, chain) {
   const reverbAt = [];
   chain.forEach((step, i) => { if (step && step.name === 'reverb') reverbAt.push(i); });
   const copyIn = (L, R) => (buf) => { buf.copyToChannel(L, 0); buf.copyToChannel(R, 1); };
-  if (!reverbAt.length || globalThis.VM_BROWSER_REVERB === true || typeof vmAppConvolveStereoBlocks !== 'function') {
+  if (!reverbAt.length) {
+    return vmRenderFirstStageConfirmed(sr, chain, sourceSamplesL, sourceSamplesR, totalFrames);
+  }
+  if (globalThis.VM_BROWSER_REVERB === true || typeof vmAppConvolveStereoBlocks !== 'function') {
+    // ConvolverNode reverb in the graph: a piece rendered on its own is not
+    // the same samples as the whole render, so no end check here.
     return renderChainGraph(sr, chain, sourceSamplesL.length, totalFrames, copyIn(sourceSamplesL, sourceSamplesR));
   }
   let fill = copyIn(sourceSamplesL, sourceSamplesR);
   let sourceFrames = sourceSamplesL.length;
   let from = 0;
   for (const at of reverbAt) {
-    const held = { before: await renderChainGraph(sr, chain.slice(from, at), sourceFrames, totalFrames, fill) };
+    const held = {
+      before: from === 0
+        ? await vmRenderFirstStageConfirmed(sr, chain.slice(0, at), sourceSamplesL, sourceSamplesR, totalFrames)
+        : await renderChainGraph(sr, chain.slice(from, at), sourceFrames, totalFrames, fill),
+    };
     const params = chain[at].params;
     const impulse = await vmMixReverbImpulse(sr, params);
     const dryGain = 1 - params.mix * 0.5;
@@ -171,6 +180,30 @@ async function renderChain(sourceSamplesL, sourceSamplesR, sr, chain) {
     from = at + 1;
   }
   return renderChainGraph(sr, chain.slice(from), sourceFrames, totalFrames, fill);
+}
+
+// The first graph part of the Mix is the only one whose input ends inside
+// the render (later parts get the full length, tail included). WebKit has
+// been seen to render the few milliseconds right after the input ends
+// differently now and then, so the end is rendered again and checked
+// (vmConfirmOneGoSourceEnd in split-mix.js); when two renders agree on a
+// different end, that end is kept. The samples are otherwise unchanged.
+// globalThis.VM_ONE_GO_CONFIRM = false skips the check (timing comparison).
+async function vmRenderFirstStageConfirmed(sr, stageChain, L, R, totalFrames) {
+  const fillAll = (buf) => { buf.copyToChannel(L, 0); buf.copyToChannel(R, 1); };
+  const out = await renderChainGraph(sr, stageChain, L.length, totalFrames, fillAll);
+  if (globalThis.VM_ONE_GO_CONFIRM === false || typeof vmConfirmOneGoSourceEnd !== 'function') return out;
+  const stats = await vmConfirmOneGoSourceEnd({
+    inCh: [L, R],
+    outCh: [out.getChannelData(0), out.getChannelData(1)],
+    sr,
+    sourceFrames: L.length,
+    totalFrames,
+    render: (src, tot, fill) => renderChainGraph(sr, stageChain, src, tot, fill),
+  });
+  globalThis.VM_LAST_ONE_GO_CONFIRM = stats;
+  if (stats.unverified && typeof console !== 'undefined') console.warn('[mix/one-go-end-confirm] end not confirmed', stats);
+  return out;
 }
 
 // The Mix reverb's impulse as one stereo impulse: Room and Plate (same
