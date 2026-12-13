@@ -254,6 +254,11 @@ function pcm16WavSamples(output) {
       // Fire Lit premaster follows a separate unmastered assembly path.
       // Exercise the real button after FX rendering and inspect the saved PCM.
       await page.locator('#exportFinishMode').selectOption('normal');
+      // D495: the Retsu premaster card is hidden for now (card and plan row).
+      assert.equal(await page.locator('.export-card-retsu').isVisible(), false, 'Retsu premaster card should be hidden');
+      assert.equal(await page.locator('#btnExportMaster').isVisible(), false, 'Retsu premaster button should be hidden');
+      assert.ok(!(await page.locator('#exportPlanList').textContent()).includes('烈マスタリング用'), 'export plan should not list the hidden Retsu premaster');
+      await page.evaluate(() => { document.querySelector('.export-card-retsu').hidden = false; });
       const premasterDownload = page.waitForEvent('download', { timeout: 90000 });
       await page.locator('#btnExportMaster').click();
       const premasterFile = await premasterDownload;

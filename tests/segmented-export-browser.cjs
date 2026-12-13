@@ -94,6 +94,8 @@ async function runProject(browser, label, inputs, treatment) {
     const download = async (button, forced) => {
       await page.evaluate((f) => { globalThis.VM_FORCE_SEGMENTED_EXPORT = f; }, forced);
       const started = Date.now();
+      // D495: the Retsu premaster card is hidden for now; the export path is still tested.
+      if (button === '#btnExportMaster') await page.evaluate(() => { document.querySelector('.export-card-retsu').hidden = false; });
       const d = page.waitForEvent('download', { timeout: 300000 });
       await page.locator(button).click();
       const file = await d;
