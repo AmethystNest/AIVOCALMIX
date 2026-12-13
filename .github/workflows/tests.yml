@@ -110,6 +110,8 @@ jobs:
         run: node tests/fx-render-browser.cjs
       - name: Before and the Mix instrumental play stems at another rate directly (same samples)
         run: node tests/before-buffer-browser.cjs
+      - name: Preview can match Before/After loudness (playback only)
+        run: node tests/preview-loudness-match-browser.cjs
       - name: Harmony at another rate resamples straight to mono (same samples)
         run: node tests/harmony-mono-resample-browser.cjs
       - name: Usual Harmony render checks the end of its input (same samples)
