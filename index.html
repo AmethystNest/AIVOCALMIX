@@ -929,9 +929,12 @@ function estimateMixPreprocessPeakMemory(buffer, chain) {
     multiplier = Math.max(multiplier, 2.0);
   }
 
-  // JS engine / AudioBuffer bookkeeping margin.
-  const peakBytes = Math.ceil(stereoBytes * multiplier * 1.15);
-  return { peakBytes, stereoBytes, multiplier, frames };
+  // JS engine / AudioBuffer bookkeeping margin, plus the end check's piece
+  // (renderChain renders the end of the Mix again; see split-mix.js).
+  const sr = buffer.sampleRate || 48000;
+  const endCheckBytes = typeof vmOneGoConfirmPeakBytes === 'function' ? vmOneGoConfirmPeakBytes(sr, frames + 2 * sr) : 0;
+  const peakBytes = Math.ceil(stereoBytes * multiplier * 1.15) + endCheckBytes;
+  return { peakBytes, stereoBytes, multiplier, frames, endCheckBytes };
 }
 
 function validateMixPreprocessMemory(buffer, chain, estimate) {

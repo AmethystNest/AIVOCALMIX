@@ -241,13 +241,23 @@ async function vmSplitGraphStage(opts) {
 // render only its end again as one piece: a run-up before `s` (one second
 // before the input ends), the input's end and the tail. The piece counts
 // only when it repeats the one-go output exactly up to the input end (the
-// graph has settled; 3, 6 and 12 s run-ups are tried). If its part after
+// graph has settled; a 12 s run-up). If its part after
 // the input end matches too, two renders agree and nothing changes. If the part
 // from `s` differs, a third render settles it: the version two renders agree
 // on is kept (written over the one-go output from `s`). When the run-up never
 // settles, or all three differ, the one-go output is kept as before
 // (stats.unverified). Only the end piece is held besides the output.
-const VM_ONE_GO_CONFIRM_PREROLLS_SEC = Object.freeze([3, 6, 12]);
+// 12 s: the app's own Mix chain needed 12 s in Chromium (3 s and 6 s run-ups
+// did not repeat the one-go output up to the input end).
+const VM_ONE_GO_CONFIRM_PREROLLS_SEC = Object.freeze([12]);
+const VM_ONE_GO_CONFIRM_TAIL_SEC = 3; // s to the input end (~1 s) + the 2 s tail
+function vmOneGoConfirmPeakBytes(sr, totalFrames) {
+  const pre = Math.max(...VM_ONE_GO_CONFIRM_PREROLLS_SEC);
+  const piece = Math.min(totalFrames, Math.ceil((pre + VM_ONE_GO_CONFIRM_TAIL_SEC) * sr));
+  const src = Math.min(totalFrames, Math.ceil((pre + 1) * sr));
+  // One end render (its input and output) plus the kept tail, stereo float.
+  return (piece + src + VM_ONE_GO_CONFIRM_TAIL_SEC * sr) * 2 * 4;
+}
 async function vmConfirmOneGoSourceEnd(opts) {
   const { inCh, outCh, sr, sourceFrames, totalFrames, render } = opts;
   const settings = opts.settings || vmSplitMixSettings();
@@ -263,13 +273,6 @@ async function vmConfirmOneGoSourceEnd(opts) {
     }
     return true;
   };
-  const tailEqual = (r1, a1, r2, a2) => {
-    for (let ch = 0; ch < outCh.length; ch++) {
-      const d1 = r1.getChannelData(ch), d2 = r2.getChannelData(ch);
-      for (let i = s; i < totalFrames; i++) if (d1[i - a1] !== d2[i - a2]) return false;
-    }
-    return true;
-  };
   for (const pre of prerolls) {
     const a = Math.max(0, s - pre);
     const fill = (buf) => {
@@ -281,7 +284,7 @@ async function vmConfirmOneGoSourceEnd(opts) {
     // caught up with the whole song's history (seen in Chromium with the
     // app's own chain: -127 dB from 0.29 s before the end with a 6 s run-up).
     const seamOk = (r) => sameFrom(r, a, outCh, Math.max(a, s - O), sourceFrames);
-    const first = await render(sourceFrames - a, totalFrames - a, fill);
+    let first = await render(sourceFrames - a, totalFrames - a, fill);
     stats.renders++;
     if (!seamOk(first)) {
       if (typeof console !== 'undefined') console.warn('[one-go/source-end-confirm] run-up not settled', { s, preroll: pre });
@@ -302,12 +305,20 @@ async function vmConfirmOneGoSourceEnd(opts) {
       stats.diffFromSourceEnd = firstDiff - sourceFrames;
       stats.maxDiffDb = maxDiff > 0 ? +(20 * Math.log10(maxDiff)).toFixed(1) : null;
     }
-    // The one-go output and the end piece disagree after `s`: a third render settles it.
+    // The one-go output and the end piece disagree after `s`: a third render
+    // settles it. Only the end piece's part from `s` is kept meanwhile.
+    const firstTail = outCh.map((_, ch) => first.getChannelData(ch).slice(s - a, totalFrames - a));
+    first = null;
     const third = await render(sourceFrames - a, totalFrames - a, fill);
     stats.renders++;
     if (typeof console !== 'undefined') console.warn('[one-go/source-end-confirm] end differs, rendering again', { s });
-    if (seamOk(third) && tailEqual(first, a, third, a)) {
-      for (let ch = 0; ch < outCh.length; ch++) outCh[ch].set(first.getChannelData(ch).subarray(s - a, totalFrames - a), s);
+    const thirdMatchesFirst = () => firstTail.every((t, ch) => {
+      const d = third.getChannelData(ch);
+      for (let i = 0; i < t.length; i++) if (d[s - a + i] !== t[i]) return false;
+      return true;
+    });
+    if (seamOk(third) && thirdMatchesFirst()) {
+      for (let ch = 0; ch < outCh.length; ch++) outCh[ch].set(firstTail[ch], s);
       stats.replaced = true;
       if (typeof console !== 'undefined') console.warn('[one-go/source-end-confirm] replaced ' + JSON.stringify(stats));
       return stats;

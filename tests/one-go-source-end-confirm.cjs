@@ -16,8 +16,8 @@ const root = path.join(__dirname, '..');
 const ctx = { console: { log() {}, warn() {}, error: console.error }, Math, Float32Array };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(root, 'src/render/split-mix.js'), 'utf8') + '\nthis.api = { vmConfirmOneGoSourceEnd };', ctx);
-const { vmConfirmOneGoSourceEnd } = ctx.api;
+vm.runInContext(fs.readFileSync(path.join(root, 'src/render/split-mix.js'), 'utf8') + '\nthis.api = { vmConfirmOneGoSourceEnd, vmOneGoConfirmPeakBytes };', ctx);
+const { vmConfirmOneGoSourceEnd, vmOneGoConfirmPeakBytes } = ctx.api;
 
 const renderSrc = fs.readFileSync(path.join(root, 'src/render/vocal-render.js'), 'utf8');
 function sliceFn(src, name) {
@@ -164,6 +164,12 @@ async function run(channels, misbehave, extra = {}) {
     out = await wctx.first(sr, [], x[0], x[1], totalFrames);
     assert.equal(made.log.calls, 1);
   }
+  // Memory of the check: one end render plus the kept tail, ~12 MiB at 48 kHz
+  // for a long song, less for a short one; counted in the usual Mix estimate.
+  const mib = vmOneGoConfirmPeakBytes(48000, 48000 * 362) / 1048576;
+  assert.ok(mib > 11 && mib < 13, 'end check memory ' + mib);
+  assert.ok(vmOneGoConfirmPeakBytes(48000, 48000 * 8) < vmOneGoConfirmPeakBytes(48000, 48000 * 362));
+  assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /stereoBytes \* multiplier \* 1\.15\) \+ endCheckBytes/);
   // renderChain uses it for the first graph part in both paths, and not
   // with the in-graph browser reverb.
   const chainFn = sliceFn(renderSrc, 'renderChain');
