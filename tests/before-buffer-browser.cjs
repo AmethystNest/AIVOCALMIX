@@ -3,7 +3,10 @@
 // Before render instead of being resampled to a full-length copy first.
 //  1. Same samples as the old way (resampleIfNeeded copies, then one render)
 //     for stems at the same rate, at another rate, longer and shorter than
-//     the vocal, mono and stereo.
+//     the vocal, mono and stereo. The old way is rendered twice first: where
+//     the engine itself varies between two identical renders (Chromium's
+//     compressor), the new render is judged against that measured variation
+//     (plus a 3 dB margin) instead of bit for bit.
 //  2. Where Before is made only on request (guarded mode here), a Before over
 //     the Mix memory limit is refused with the minutes that fit; under it,
 //     nothing is refused. Prints the 6-minute peak estimate, old and new.
@@ -74,11 +77,14 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       const harmony = c.h ? buf(c.h[0], c.h[1], c.h[2], 200 + k * 10, 330, 0.4) : null;
       const inst = c.i ? buf(c.i[0], c.i[1], c.i[2], 300 + k * 10, 110, 0.7) : null;
       const before = await oldBefore(vocal, harmony, inst);
+      const again = compare(before, await oldBefore(vocal, harmony, inst));
       state.vocalBuffer = vocal; state.harmonyBuffer = harmony; state.instBuffer = inst; state.beforeBuffer = null;
       await ensureBeforeBuffer();
       const cmp = compare(before, state.beforeBuffer);
-      out.rows.push({ label: c.label, frames: state.beforeBuffer.length, ...cmp });
-      if (cmp.diff !== 0) out.fails.push(c.label);
+      out.rows.push({ label: c.label, frames: state.beforeBuffer.length, ...cmp, oldVsOld: again });
+      const within = cmp.diff === 0 ||
+        (cmp.diff > 0 && again.diff > 0 && again.maxDb != null && cmp.maxDb <= again.maxDb + 3);
+      if (!within) out.fails.push(c.label);
     }
     // 2. Memory check.
     state.resourceMode = 'guarded';
