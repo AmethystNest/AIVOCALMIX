@@ -193,9 +193,25 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         if (cmp.diffSamples !== 0 && !(st && st.replaced)) out.fails.push({ test: 'end check changed samples', sr, sec, ...cmp, st });
         if (cmp.diffSamples !== 0) out.timing.push({ note: 'end check replaced a differing end', sr, sec, ...cmp });
       }
+      // For comparison: one more render of the whole first graph part (what a
+      // full second render of the Mix's first part would cost).
+      const firstPart = [];
+      {
+        const ch = fresh(chains.full);
+        seeded();
+        const p = await applyPreProcessingSteps(L, R, sr, ch, null);
+        Math.random = realRandom;
+        const at = ch.findIndex((st) => st.name === 'reverb');
+        for (let k = 0; k < runs; k++) {
+          const t = performance.now();
+          await renderChainGraph(sr, ch.slice(0, at), p.left.length, p.left.length + 2 * sr, (b) => { b.copyToChannel(p.left, 0); b.copyToChannel(p.right, 1); });
+          firstPart.push((performance.now() - t) / 1000);
+        }
+      }
       const med = (xs) => { const y = xs.slice().sort((p, q) => p - q); return +y[Math.floor(y.length / 2)].toFixed(2); };
       out.timing.push({ sampleRate: sr, seconds: sec, runs, withoutCheckSec: med(off), withCheckSec: med(on),
-        extraSec: +(med(on) - med(off)).toFixed(2), extraPct: +(100 * (med(on) / med(off) - 1)).toFixed(1) });
+        extraSec: +(med(on) - med(off)).toFixed(2), extraPct: +(100 * (med(on) / med(off) - 1)).toFixed(1),
+        firstPartRenderSec: med(firstPart), firstPartPctOfMix: +(100 * med(firstPart) / med(off)).toFixed(1) });
     }
     globalThis.VM_ONE_GO_CONFIRM = undefined;
     {
