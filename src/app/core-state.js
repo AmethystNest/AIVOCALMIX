@@ -521,6 +521,23 @@ const VM_RESOURCE_POLICY = getVMResourcePolicy();
 function shouldDeferBeforeBufferGeneration() {
   return !!(VM_PLATFORM.isiOS || state.resourceMode === 'guarded');
 }
+// D488: full-rate mono analysis copies (one song length each, Vocal and Inst)
+// are not kept on phones or in guarded mode. They are rebuilt from the input
+// AudioBuffer with the same formula when analysis needs them, so results match.
+function vmReleaseAnalysisMono() {
+  return !!(VM_PLATFORM.isiOS || VM_PLATFORM.isAndroid || state.resourceMode === 'guarded');
+}
+// D488: the stem review / harmony check players keep the last played buffer
+// only so a tap on the track can seek in it. Once Analyze or a Mix/FX render
+// starts, that buffer is about to be stale (an old Mix result, or the
+// instrumental made with the previous MIX method), and holding it keeps a
+// full song length alive. Let it go on every platform.
+function vmReleaseReviewSeekBuffers() {
+  state.stemReviewCurrentBuffer = null;
+  state.stemReviewCurrentLabel = '';
+  state.harmonyDiagCurrentBuffer = null;
+  state.harmonyDiagCurrentLabel = '';
+}
 
 // estimateAudioBufferBytes(): 後方のレンダリング履歴セクションで定義(同一スクリプト内で後の宣言が有効)。
 function formatBytes(bytes) {
