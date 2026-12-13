@@ -204,3 +204,17 @@ async function resampleIfNeeded(buffer, targetSr) {
   src.buffer = buffer; src.connect(offlineCtx.destination); src.start();
   return await offlineCtx.startRendering();
 }
+
+// D492: a stereo stem at another rate, resampled straight into one channel.
+// The 1-channel render downmixes the resampled channels as (L + R) / 2, the
+// same samples monoFromAudioBuffer(resampleIfNeeded(buffer, sr)) gives, while
+// holding a mono result instead of a full stereo copy (half the memory).
+// Same-rate buffers come back as they are (callers take their mono as before);
+// mono and other channel counts resample as resampleIfNeeded does.
+async function vmResampleToMono(buffer, targetSr) {
+  if (buffer.sampleRate === targetSr || buffer.numberOfChannels !== 2) return resampleIfNeeded(buffer, targetSr);
+  const offlineCtx = new OfflineAudioContext(1, Math.ceil(buffer.duration * targetSr), targetSr);
+  const src = offlineCtx.createBufferSource();
+  src.buffer = buffer; src.connect(offlineCtx.destination); src.start();
+  return await offlineCtx.startRendering();
+}
