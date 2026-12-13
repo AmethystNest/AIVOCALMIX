@@ -142,11 +142,11 @@ async function runProject(browser, label, rate, seconds, withHarmony, useV2, exp
   ];
   try {
     const runs = [
-      await runProject(browser, '44.1k vocal+harmony+inst v1', 44100, 20, true, false, [
+      await runProject(browser, 'vocal+harmony+inst v1 (44.1k files)', 44100, 20, true, false, [
         ...all(true),
         { kind: 'youtube', targetSr: '48000', bitDepth: '24', forced: { correctionPrerollSec: [0.05] }, expectSegmented: false },
       ]),
-      await runProject(browser, '48k vocal+inst v2', 48000, 14, false, true, [
+      await runProject(browser, 'vocal+inst v2 (48k files)', 48000, 14, false, true, [
         ...all(true),
         { kind: 'final', targetSr: '44100', bitDepth: '16', forced: true, expectSegmented: true },
       ]),
