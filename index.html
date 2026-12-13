@@ -25,7 +25,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles/app.css?v=v107-d490-app-dcblock">
+<link rel="stylesheet" href="./styles/app.css?v=v107b-d495-hide-retsu-master">
 
 
 <!-- v80-D5 STATE STABILITY CONTRACT
@@ -41,13 +41,13 @@
   Rejected outer leaf/vine ornament must not be reintroduced.
   UI-only revisions must not alter DSP code paths.
 -->
-<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107-d490-app-dcblock">
+<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107b-d495-hide-retsu-master">
 
 
-<script src="./src/ui/hard-reset.js?v=v107-d490-app-dcblock"></script>
+<script src="./src/ui/hard-reset.js?v=v107b-d495-hide-retsu-master"></script>
 
 
-<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107-d490-app-dcblock">
+<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107b-d495-hide-retsu-master">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AIVOCALMIX">
 <meta property="og:url" content="https://AmethystNest.github.io/AIVOCALMIX/">
@@ -775,7 +775,8 @@
           <button class="primary" id="btnExport">そのまま書き出す(仕上げ済み)</button>
         </div>
 
-        <div class="export-card export-card-retsu">
+        <!-- D495: hidden for now at the owner's request; the export itself still works and is kept. Remove `hidden` to show it again. -->
+        <div class="export-card export-card-retsu" hidden>
           <div class="export-card-copy">
             <div class="export-card-title">烈マスタリング用</div>
             <p class="export-card-desc">後段でマスタリングしやすいように、ヘッドルームを残したPremasterを書き出します。</p>
@@ -818,41 +819,41 @@
 </div>
 </div>
 
-<script src="./src/navigation-guard.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/audio/wav-codec.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/audio/render-memory-preflight.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/analysis/spectrum-core.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/analysis/vocal-analysis.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/dsp/sample-dsp.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/audio/loudness.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/audio/sample-peak.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/audio/hq-resampler.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/audio/true-peak.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/dsp/cooperative-dsp.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/dsp/app-convolver.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/dsp/inplace-preprocess.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/harmony/harmony-analysis.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/dsp/dc-block.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/render/vocal-render.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/render/split-mix.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/render/harmony-render.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/render/split-harmony.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/export/youtube-master.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/export/premaster.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/export/segmented-export.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/render/split-assembly.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/render/lean-copies.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/decision/mix-decision.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/reference/reference-match-v2.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/reference/reference-correction.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/audio/upload-decode.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/audio/audio-session.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/app/core-state.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/ui/progress.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/audio/mix-combine.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/analysis/buffer-spectrum.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/export/device-save.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/render/fx-render.js?v=v107-d490-app-dcblock"></script>
+<script src="./src/navigation-guard.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/wav-codec.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/render-memory-preflight.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/analysis/spectrum-core.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/analysis/vocal-analysis.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/dsp/sample-dsp.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/loudness.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/sample-peak.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/hq-resampler.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/true-peak.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/dsp/cooperative-dsp.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/dsp/app-convolver.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/dsp/inplace-preprocess.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/harmony/harmony-analysis.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/dsp/dc-block.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/render/vocal-render.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/render/split-mix.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/render/harmony-render.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/render/split-harmony.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/export/youtube-master.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/export/premaster.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/export/segmented-export.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/render/split-assembly.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/render/lean-copies.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/decision/mix-decision.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/reference/reference-match-v2.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/reference/reference-correction.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/upload-decode.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/audio-session.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/app/core-state.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/ui/progress.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/mix-combine.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/analysis/buffer-spectrum.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/export/device-save.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/render/fx-render.js?v=v107b-d495-hide-retsu-master"></script>
 <script id="app-script">
 /* BUILD 2026-retsu-vocalmix-v80-D6-error-boundary */
 /* =========================================================
@@ -5241,7 +5242,8 @@ function updateExportPlan() {
     });
   }
 
-  rows.push({
+  // D495: listed only while its card is shown.
+  if (!document.querySelector('.export-card-retsu')?.hidden) rows.push({
     name: '烈マスタリング用',
     reason: '後段マスタリング向けPremaster',
     params: 'MIX処理を維持 / True Peak上限 -4.0 dBTP'
@@ -5802,23 +5804,23 @@ setInterval(() => {
 }, 1000);
 </script>
 
-<script src="./src/pwa/lifecycle.js?v=v107-d490-app-dcblock"></script>
-<script src="./src/pwa/install-prompt.js?v=v107-d490-app-dcblock"></script>
+<script src="./src/pwa/lifecycle.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/pwa/install-prompt.js?v=v107b-d495-hide-retsu-master"></script>
 
 
 
-<script src="./src/audio/context-lifecycle.js?v=v107-d490-app-dcblock"></script>
+<script src="./src/audio/context-lifecycle.js?v=v107b-d495-hide-retsu-master"></script>
 
 
 
-<script src="./src/ui/page-lifecycle.js?v=v107-d490-app-dcblock"></script>
+<script src="./src/ui/page-lifecycle.js?v=v107b-d495-hide-retsu-master"></script>
 
-<script src="./src/ui/viewport-keyboard.js?v=v107-d490-app-dcblock"></script>
+<script src="./src/ui/viewport-keyboard.js?v=v107b-d495-hide-retsu-master"></script>
 
-<script src="./src/pwa/mobile-resilience.js?v=v107-d490-app-dcblock"></script>
+<script src="./src/pwa/mobile-resilience.js?v=v107b-d495-hide-retsu-master"></script>
 
 
-<script src="./src/audio/export-memory-preflight.js?v=v107-d490-app-dcblock"></script>
+<script src="./src/audio/export-memory-preflight.js?v=v107b-d495-hide-retsu-master"></script>
 
 </body>
 </html>
