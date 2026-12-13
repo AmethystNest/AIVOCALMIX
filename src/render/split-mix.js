@@ -239,13 +239,15 @@ async function vmSplitGraphStage(opts) {
 // input ends (seen in CI: the usual Mix differed by -1.3 dB right after the
 // vocal ended while two split renders agreed). After a one-go stage render,
 // render only its end again as one piece: a run-up before `s` (one second
-// before the input ends), the input's end and the tail. If that piece's
-// run-up end matches the one-go output (the graph has settled) and its part
-// from `s` on matches too, two renders agree and nothing changes. If the part
+// before the input ends), the input's end and the tail. The piece counts
+// only when it repeats the one-go output exactly up to the input end (the
+// graph has settled; 3, 6 and 12 s run-ups are tried). If its part after
+// the input end matches too, two renders agree and nothing changes. If the part
 // from `s` differs, a third render settles it: the version two renders agree
 // on is kept (written over the one-go output from `s`). When the run-up never
 // settles, or all three differ, the one-go output is kept as before
 // (stats.unverified). Only the end piece is held besides the output.
+const VM_ONE_GO_CONFIRM_PREROLLS_SEC = Object.freeze([3, 6, 12]);
 async function vmConfirmOneGoSourceEnd(opts) {
   const { inCh, outCh, sr, sourceFrames, totalFrames, render } = opts;
   const settings = opts.settings || vmSplitMixSettings();
@@ -253,7 +255,7 @@ async function vmConfirmOneGoSourceEnd(opts) {
   if (!(sourceFrames > 0 && sourceFrames < totalFrames)) return stats;
   const O = vmSplitMixFrames(settings.checkSec, sr);
   const s = Math.max(0, VM_SPLIT_MIX_QUANTUM * Math.floor((sourceFrames - sr) / VM_SPLIT_MIX_QUANTUM));
-  const prerolls = [settings.prerollSec, ...(settings.retryPrerollSec || [])].map((x) => vmSplitMixFrames(x, sr));
+  const prerolls = (opts.prerollsSec || VM_ONE_GO_CONFIRM_PREROLLS_SEC).map((x) => vmSplitMixFrames(x, sr));
   const sameFrom = (r, a, x, from, to) => {
     for (let ch = 0; ch < x.length; ch++) {
       const d = r.getChannelData(ch), y = x[ch];
@@ -273,7 +275,12 @@ async function vmConfirmOneGoSourceEnd(opts) {
     const fill = (buf) => {
       for (let ch = 0; ch < inCh.length; ch++) buf.getChannelData(ch).set(inCh[ch].subarray(a, sourceFrames), 0);
     };
-    const seamOk = (r) => sameFrom(r, a, outCh, Math.max(a, s - O), s);
+    // Settled: the end render repeats the one-go output exactly from the
+    // run-up's last checkSec up to the input end. A difference before the
+    // input end is not the source-end behaviour but a run-up that has not
+    // caught up with the whole song's history (seen in Chromium with the
+    // app's own chain: -127 dB from 0.29 s before the end with a 6 s run-up).
+    const seamOk = (r) => sameFrom(r, a, outCh, Math.max(a, s - O), sourceFrames);
     const first = await render(sourceFrames - a, totalFrames - a, fill);
     stats.renders++;
     if (!seamOk(first)) {

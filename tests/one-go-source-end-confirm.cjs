@@ -66,6 +66,7 @@ function makeRender(channels, misbehave, sr) {
       const d = out.getChannelData(c);
       if (how === 'end') for (let i = sf; i < Math.min(tf, sf + 7); i++) d[i] += 0.01 * (k + 1);
       if (how === 'runup') for (let i = sf - sr - 60; i < sf - sr; i++) if (i >= 0) d[i] += 0.02;
+      if (how === 'before') for (let i = sf - 200; i < tf; i++) d[i] += 1e-7 * (1 + (i % 3));
     }
     return out;
   };
@@ -74,6 +75,7 @@ function makeRender(channels, misbehave, sr) {
 
 const sr = 1000;
 const settings = { segmentSec: 2, prerollSec: 0.3, retryPrerollSec: [0.5], checkSec: 0.1 };
+const prerollsSec = [0.3, 0.5, 0.8];
 function input(channels, n, seed) {
   let s = seed >>> 0; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 * 2 - 1; };
   const x = []; for (let c = 0; c < channels; c++) { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = r(); x.push(a); }
@@ -88,7 +90,7 @@ async function run(channels, misbehave, extra = {}) {
   const out = await render(sourceFrames, totalFrames, (buf) => x.forEach((a, c) => buf.copyToChannel(a, c)));
   const outCh = [...Array(channels)].map((_, c) => out.getChannelData(c));
   const before = outCh.map((a) => a.slice());
-  const stats = await vmConfirmOneGoSourceEnd({ inCh: x, outCh, sr, sourceFrames, totalFrames, settings, render });
+  const stats = await vmConfirmOneGoSourceEnd({ inCh: x, outCh, sr, sourceFrames, totalFrames, settings, prerollsSec, render });
   const same = outCh.every((o, c) => o.every((v, i) => v === ref[c][i]));
   const unchanged = outCh.every((o, c) => o.every((v, i) => v === before[c][i]));
   return { same, unchanged, stats, log };
@@ -123,7 +125,14 @@ async function run(channels, misbehave, extra = {}) {
     // 6. The run-up never matches: one-go result kept, unverified, no error.
     r = await run(channels, (k) => (k >= 1 ? 'runup' : false));
     assert.ok(r.unchanged, `run-up never matches ${channels}ch`);
-    assert.equal(r.stats.renders, 2); assert.equal(r.stats.unverified, true);
+    assert.equal(r.stats.renders, 3); assert.equal(r.stats.unverified, true);
+    // 6b. The end renders always differ a little before the input end (a
+    //     run-up that never catches up, as Chromium showed with the app's
+    //     chain): that is no evidence about the end, so the one-go result
+    //     stays exactly as it was.
+    r = await run(channels, (k) => (k >= 1 ? 'before' : false));
+    assert.ok(r.unchanged && r.same, `differs before the end ${channels}ch`);
+    assert.equal(r.stats.renders, 3); assert.equal(r.stats.unverified, true); assert.equal(r.stats.replaced, false);
     // 7. Input reaching the end of the render: nothing to check.
     r = await run(channels, () => false, { sourceFrames: 9300, totalFrames: 9300 });
     assert.ok(r.unchanged); assert.equal(r.stats.renders, 0);
