@@ -34,9 +34,9 @@ async function renderHarmonyMonoChainSegment(samples, sr, chain) {
   const at = chain.findIndex((s) => s && s.name === 'reverb');
   const copyIn = (buf) => buf.copyToChannel(samples, 0);
   if (at === -1 || globalThis.VM_BROWSER_REVERB === true || typeof vmAppConvolveStereoBlocks !== 'function') {
-    return renderHarmonyMonoGraph(sr, chain, samples.length, totalFrames, copyIn);
+    return vmRenderHarmonyGraphConfirmed(sr, chain, samples, totalFrames);
   }
-  const held = { before: await renderHarmonyMonoGraph(sr, chain.slice(0, at), samples.length, totalFrames, copyIn) };
+  const held = { before: await vmRenderHarmonyGraphConfirmed(sr, chain.slice(0, at), samples, totalFrames) };
   const p = chain[at].params;
   const impulse = await vmHarmonyReverbImpulse(sr, p);
   const dryGain = 1 - p.mix;
@@ -48,6 +48,43 @@ async function renderHarmonyMonoChainSegment(samples, sr, chain) {
     });
     held.before = null;
   });
+}
+
+// D493: the graph part whose input (the Harmony) ends inside the render.
+// WebKit has been seen to render the few milliseconds right after the input
+// ends differently now and then (also in the Mix; see vmRenderFirstStageConfirmed
+// in vocal-render.js), so the end is rendered again and checked with
+// vmConfirmOneGoSourceEnd (split-mix.js): when two renders agree on a
+// different end, that end is kept. The samples are otherwise unchanged.
+// The Harmony graph settles within the split Harmony's run-ups (3 s, then
+// 6 s); 12 s as the Mix uses is the last try.
+// globalThis.VM_ONE_GO_CONFIRM = false skips the check (timing comparison).
+const VM_HARMONY_CONFIRM_PREROLLS_SEC = Object.freeze([3, 6, 12]);
+async function vmRenderHarmonyGraphConfirmed(sr, chain, samples, totalFrames) {
+  const out = await renderHarmonyMonoGraph(sr, chain, samples.length, totalFrames, (buf) => buf.copyToChannel(samples, 0));
+  if (globalThis.VM_ONE_GO_CONFIRM === false || typeof vmConfirmOneGoSourceEnd !== 'function') return out;
+  const stats = await vmConfirmOneGoSourceEnd({
+    inCh: [samples],
+    outCh: [out.getChannelData(0)],
+    sr,
+    sourceFrames: samples.length,
+    totalFrames,
+    prerollsSec: VM_HARMONY_CONFIRM_PREROLLS_SEC,
+    render: (src, tot, fill) => renderHarmonyMonoGraph(sr, chain, src, tot, fill),
+  });
+  const log = globalThis.VM_HARMONY_ONE_GO_CONFIRMS;
+  if (Array.isArray(log)) log.push(stats);
+  if (stats.unverified && typeof console !== 'undefined') console.warn('[harmony/one-go-end-confirm] end not confirmed', stats);
+  return out;
+}
+
+// Extra memory of that check: one end render (input and output) and the kept
+// tail, mono (vmOneGoConfirmPeakBytes counts stereo).
+function vmHarmonyConfirmPeakBytes(sr, totalFrames) {
+  const pre = Math.max(...VM_HARMONY_CONFIRM_PREROLLS_SEC);
+  const piece = Math.min(totalFrames, Math.ceil((pre + 3) * sr));
+  const src = Math.min(totalFrames, Math.ceil((pre + 1) * sr));
+  return (piece + src + 3 * sr) * 4;
 }
 
 // The Harmony reverb's impulse for the app convolver (wet level included).

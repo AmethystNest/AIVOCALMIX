@@ -7,8 +7,10 @@ function estimateHarmonyRenderPeakMemory(buffer, targetSr) {
 
   // D285: resample/timing補正/mono処理/OfflineAudio source/stereo widenの
   // 一時領域を保守的に見積もる。D281でtrim専用mono配列は削除済み。
-  const peakBytes = Math.ceil(monoBytes * 4.5 * 1.15);
-  return { peakBytes, monoBytes, targetFrames, sampleRate: sr };
+  // D493: plus the end check of the Harmony graph (harmony-render.js).
+  const endCheckBytes = typeof vmHarmonyConfirmPeakBytes === 'function' ? vmHarmonyConfirmPeakBytes(sr, targetFrames + 2 * sr) : 0;
+  const peakBytes = Math.ceil(monoBytes * 4.5 * 1.15) + endCheckBytes;
+  return { peakBytes, monoBytes, targetFrames, sampleRate: sr, endCheckBytes };
 }
 
 function validateHarmonyRenderMemory(buffer, targetSr) {
