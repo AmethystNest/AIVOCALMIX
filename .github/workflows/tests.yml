@@ -112,6 +112,8 @@ jobs:
         run: node tests/before-buffer-browser.cjs
       - name: Harmony at another rate resamples straight to mono (same samples)
         run: node tests/harmony-mono-resample-browser.cjs
+      - name: Usual Harmony render checks the end of its input (same samples)
+        run: node tests/harmony-end-confirm-browser.cjs
       - name: Reference correction limiter writes into the corrected buffer (same samples)
         run: node tests/reference-correction-memory-browser.cjs
       - name: Segmented export with a reference correction (byte-identical to the usual export)
