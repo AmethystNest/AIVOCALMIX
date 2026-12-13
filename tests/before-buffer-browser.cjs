@@ -6,7 +6,8 @@
 //     the vocal, mono and stereo. The old way is rendered twice first: where
 //     the engine itself varies between two identical renders (Chromium's
 //     compressor), the new render is judged against that measured variation
-//     (plus a 3 dB margin) instead of bit for bit.
+//     (plus a 3 dB margin) or float rounding below -120 dBFS instead of bit
+//     for bit. WebKit is expected bit-exact.
 //  3. The instrumental for the Mix (vmInstrumentalForMix) gives the same
 //     samples as resampleIfNeeded + the old treatment render, for every MIX
 //     method, at the same and at another rate.
@@ -15,6 +16,7 @@
 //     nothing is refused. Prints the 6-minute peak estimate, old and new.
 const { chromium, webkit } = require('playwright');
 const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
+const ROUNDING_FLOOR_DB = -120;
 
 (async () => {
   const name = process.env.VM_BROWSER || 'chromium';
@@ -25,7 +27,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
   await page.goto(baseUrl + 'index.html');
   await page.waitForTimeout(800);
 
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async ({ ROUNDING_FLOOR_DB }) => {
     const out = { rows: [], fails: [] };
     function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
     function sig(sr, seconds, seed, f0, amp) {
@@ -80,13 +82,19 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       const harmony = c.h ? buf(c.h[0], c.h[1], c.h[2], 200 + k * 10, 330, 0.4) : null;
       const inst = c.i ? buf(c.i[0], c.i[1], c.i[2], 300 + k * 10, 110, 0.7) : null;
       const before = await oldBefore(vocal, harmony, inst);
-      const again = compare(before, await oldBefore(vocal, harmony, inst));
+      // Chromium's compressor varies now and then between identical renders
+      // (seen from -129 to -116 dB); measure it over three more old renders.
+      let variationDb = null;
+      for (let r = 0; r < 3; r++) {
+        const v = compare(before, await oldBefore(vocal, harmony, inst));
+        if (v.diff > 0 && v.maxDb != null) variationDb = Math.max(variationDb == null ? -Infinity : variationDb, v.maxDb);
+      }
       state.vocalBuffer = vocal; state.harmonyBuffer = harmony; state.instBuffer = inst; state.beforeBuffer = null;
       await ensureBeforeBuffer();
       const cmp = compare(before, state.beforeBuffer);
-      out.rows.push({ label: c.label, frames: state.beforeBuffer.length, ...cmp, oldVsOld: again });
-      const within = cmp.diff === 0 ||
-        (cmp.diff > 0 && again.diff > 0 && again.maxDb != null && cmp.maxDb <= again.maxDb + 3);
+      out.rows.push({ label: c.label, frames: state.beforeBuffer.length, ...cmp, oldVsOldMaxDb: variationDb });
+      const within = cmp.diff === 0 || (cmp.diff > 0 && cmp.maxDb != null &&
+        (cmp.maxDb <= ROUNDING_FLOOR_DB || (variationDb != null && cmp.maxDb <= variationDb + 3)));
       if (!within) out.fails.push(c.label);
     }
     // 3. Instrumental for the Mix vs resampleIfNeeded + the old treatment.
@@ -137,7 +145,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
     };
     state.vocalBuffer = keep.v; state.harmonyBuffer = keep.h; state.instBuffer = keep.i; state.beforeBuffer = keep.b; state.resourceMode = keep.m;
     return out;
-  });
+  }, { ROUNDING_FLOOR_DB });
 
   console.log(`Before buffer vs the old resampled copies (${name}):`);
   result.rows.forEach((r) => console.log(JSON.stringify(r)));
@@ -147,6 +155,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
   console.log('6-minute 48k Before peak:', JSON.stringify(result.sixMinute48k));
   await browser.close();
   if (errors.length) { console.error('page errors:', errors); process.exit(1); }
+  if (name === 'webkit') result.rows.filter((r) => r.diff !== 0).forEach((r) => result.fails.push(`${r.label} (WebKit not bit-exact)`));
   if (result.fails.length) { console.error('FAIL:', result.fails.join(', ')); process.exit(1); }
   console.log('Before buffer identical to the old way');
 })().catch((e) => { console.error(e); process.exit(1); });
