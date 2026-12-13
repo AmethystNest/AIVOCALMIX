@@ -70,6 +70,8 @@ jobs:
           npx http-server -p 8765 -s -c-1 . &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/ >/dev/null && exit 0; sleep 1; done
           exit 1
+      - name: MEASUREMENT webkit determinism (no pass/fail)
+        run: node tests/webkit-determinism-measure.cjs
       - name: Smoke (upload, analysis, mix, preview, FX, export, offline)
         run: node tests/smoke.cjs
       - name: Source replacement
