@@ -34,7 +34,8 @@ jobs:
                    final-export-memory-regression ios-save-regression ios-wav-preflight-regression \
                    premaster-memory-regression upload-picker-regression wav-integrity-regression \
                    youtube-master-regression limiter-quality limiter-inplace-equivalence \
-                   export-reuse-equivalence premaster-keeps-vocal segmented-export-equivalence; do
+                   export-reuse-equivalence premaster-keeps-vocal segmented-export-equivalence \
+                   reference-match-v2-stream-equivalence; do
             echo "::group::$t"; node "tests/$t.cjs"; echo "::endgroup::"
           done
 
@@ -105,6 +106,8 @@ jobs:
         run: node tests/fx-render-browser.cjs
       - name: Reference correction limiter writes into the corrected buffer (same samples)
         run: node tests/reference-correction-memory-browser.cjs
+      - name: Segmented export with a reference correction (byte-identical to the usual export)
+        run: node tests/segmented-correction-browser.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
         if: matrix.browser == 'chromium'
         run: node tests/baseline-metrics.cjs --check docs/baseline/chromium.json

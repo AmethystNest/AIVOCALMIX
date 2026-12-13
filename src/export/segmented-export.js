@@ -26,9 +26,16 @@
 //   the one-go build instead or report it. Nothing is ever written with
 //   samples that failed the check.
 //
+// A reference correction (補正を適用) runs as one more stage after the song,
+// as applyReferenceCorrectionForExport does: the new method (v2, a JS FIR)
+// streams on the same block grid as the one-go correction, so it matches by
+// construction; the band EQ (v1, browser biquads) renders each chunk from a
+// longer run-up (a CI measurement found 4 s enough) with the same check and
+// retries as the other browser stages.
+//
 // Not used (the plan returns null and the one-go export runs as before): a
-// reference correction is active, a stem has another sample rate, or a WASM
-// kernel (true peak, resampler) is unavailable.
+// stem has another sample rate, or a WASM kernel (true peak, resampler) is
+// unavailable.
 
 const VM_SEGMENT_QUANTUM = 128;
 const VM_SEGMENT_DEFAULTS = Object.freeze({
@@ -39,6 +46,9 @@ const VM_SEGMENT_DEFAULTS = Object.freeze({
   prerollSec: 0.75,
   retryPrerollSec: [1, 1.5],
   checkSec: 0.25,
+  // Run-up for the band EQ reference correction (v1). A CI measurement found
+  // 2 s not always enough and 4 s identical in both engines.
+  correctionPrerollSec: [4, 6, 8],
 });
 
 function vmSegmentedExportForced() {
@@ -72,7 +82,8 @@ function vmSegmentError(code, message) {
 // Returns null when the segmented build cannot reproduce the one-go build.
 function vmSegmentedSongInputs(options) {
   options = options || {};
-  if (options.referenceCorrection) return null;
+  const correction = options.referenceCorrection || null;
+  if (correction && correction.version !== 1 && correction.version !== 2) return null;
   if (typeof OfflineAudioContext === 'undefined') return null;
   const vocal = typeof getBestVocalSide === 'function' ? getBestVocalSide() : null;
   if (!vocal || !vocal.length) return null;
@@ -117,9 +128,12 @@ function vmSegmentedSongInputs(options) {
     .map((sec) => vmSegmentFrames(sec, sr));
   const maxPreroll = Math.max.apply(null, prerolls);
   const check = Math.min(prerolls[0], Math.max(1, Math.round(settings.checkSec * sr)));
+  const correctionPrerolls = (settings.correctionPrerollSec || VM_SEGMENT_DEFAULTS.correctionPrerollSec)
+    .map((sec) => vmSegmentFrames(sec, sr));
 
   return {
     sr, vocal, harmony, inst,
+    correction, correctionPrerolls,
     instTreated: !(preset.gainDb === 0 && preset.highShelfDb === 0),
     ducking: duckingStep ? { amount: duckingStep.params.amount } : null,
     section,
@@ -142,7 +156,13 @@ function estimateSegmentedExportPeakMemory(keptSong, plan, bitDepth, targetSampl
     : 0;
   const wavBytes = 44 + targetFrames * 2 * bytesPerSample;
   const windowFrames = plan.seg + plan.maxPreroll;
-  const workspaceBytes = 10 * windowFrames * 2 * 4 + 2 * plan.maxPreroll * 2 * 4;
+  let workspaceBytes = 10 * windowFrames * 2 * 4 + 2 * plan.maxPreroll * 2 * 4;
+  if (plan.correction) {
+    // Correction stage: the input history and, for the band EQ, one chunk
+    // with its run-up rendered (input and output); the FIR blocks are small.
+    const maxCorrectionPreroll = Math.max.apply(null, plan.correctionPrerolls);
+    workspaceBytes += (maxCorrectionPreroll + 3 * plan.seg + 2 * (plan.seg + maxCorrectionPreroll)) * 2 * 4;
+  }
   const peakBytes = Math.ceil((sourceBytes + wavBytes + workspaceBytes) * 1.2);
   return { peakBytes, sourceBytes, wavBytes, workspaceBytes, targetFrames, segmented: true };
 }
@@ -533,6 +553,118 @@ function vmCreateSegmentedSongReader(plan, mode) {
   };
 }
 
+// The reference correction (applyReferenceCorrection) of frames that arrive
+// in order, frame 0 first. push() returns the corrected frames that are
+// final, finish() the rest; together they are the one-go correction.
+function vmCreateSegmentedCorrection(plan, shouldCancel) {
+  const correction = plan.correction;
+  const sr = plan.sr, numCh = plan.songChannels, len = plan.lenF;
+  const empty = () => ({ data: Array.from({ length: numCh }, () => new Float32Array(0)), length: 0 });
+
+  if (correction.version === 2) {
+    const stream = vmCreateReferenceMatchV2Stream(correction.match, correction.amount, sr, numCh, len);
+    let next = 0;
+    const take = (r) => {
+      if (r.length === 0) return empty();
+      if (r.start !== next) throw vmSegmentError('VM_SEGMENT_MISMATCH', '分割処理: 補正の出力位置が不正です');
+      next += r.length;
+      return { data: r.data, length: r.length };
+    };
+    return {
+      async push(data, n) { return take(stream.push(data, n)); },
+      async finish() { return take(stream.finish()); }
+    };
+  }
+
+  // Band EQ: browser biquads keep internal state that cannot be carried, so
+  // each chunk renders from a run-up of earlier input. The end of the run-up
+  // must give the frames the previous chunk kept; otherwise a longer run-up
+  // is tried, and a difference that remains stops the segmented export.
+  const prerolls = plan.correctionPrerolls;
+  const maxPre = Math.max.apply(null, prerolls);
+  const C = plan.seg;
+  const O = plan.check;
+  const input = vmSegmentTail(numCh, maxPre + 3 * C);
+  const kept = vmSegmentTail(numCh, O);
+  let fed = 0;
+  let s = 0;
+
+  async function chunk(e) {
+    for (let attempt = 0; attempt < prerolls.length; attempt++) {
+      vmSegmentCancelled(shouldCancel);
+      if (attempt > 0) plan.retries = (plan.retries || 0) + 1;
+      const a = Math.max(0, s - prerolls[attempt]);
+      if (!input.covers(a, e)) throw vmSegmentError('VM_SEGMENT_MISMATCH', '分割処理: 補正の入力が足りません');
+      const src = vmSegmentAudioBuffer(numCh, e - a, sr,
+        (dst, ch) => dst.set(input.data[ch].subarray(a - input.start, e - input.start)));
+      const { rendered } = await applyReferenceCorrection(src, correction);
+      if (s > 0 && !vmSegmentSame(rendered, a, kept, Math.max(a, s - O), s)) continue;
+      const out = Array.from({ length: numCh }, (_, ch) => rendered.getChannelData(Math.min(ch, rendered.numberOfChannels - 1)).slice(s - a, e - a));
+      kept.push(out, s, e - s);
+      s = e;
+      return out;
+    }
+    throw vmSegmentError('VM_SEGMENT_MISMATCH', '分割処理: 補正のつなぎ目が一致しませんでした');
+  }
+
+  function join(parts) {
+    const total = parts.reduce((n, p) => n + p[0].length, 0);
+    if (parts.length === 1) return { data: parts[0], length: total };
+    const data = Array.from({ length: numCh }, () => new Float32Array(total));
+    let w = 0;
+    for (const p of parts) { for (let ch = 0; ch < numCh; ch++) data[ch].set(p[ch], w); w += p[0].length; }
+    return { data, length: total };
+  }
+
+  return {
+    async push(data, n) {
+      input.push(data, fed, n);
+      fed += n;
+      const parts = [];
+      while (fed - s >= C) parts.push(await chunk(s + C));
+      return parts.length ? join(parts) : empty();
+    },
+    async finish() {
+      if (fed !== len) throw vmSegmentError('VM_SEGMENT_MISMATCH', '分割処理: 補正の入力長が一致しません');
+      return s < len ? join([await chunk(len)]) : empty();
+    }
+  };
+}
+
+// The song after the reference correction, as Export builds it
+// (applyReferenceCorrectionForExport): the song as the song reader gives it,
+// with its own true peak steps (corrected.baseGains), corrected, then limited
+// again at corrected.ceilingDb (Premaster: no limiter).
+function vmCreateCorrectedSongReader(plan, mode, corrected) {
+  const base = vmCreateSegmentedSongReader(plan, mode);
+  const correction = vmCreateSegmentedCorrection(plan, mode.shouldCancel);
+  const limiter = corrected.ceilingDb != null
+    ? vmCreateStreamingLimiter(plan.songChannels, plan.lenF, plan.sr, corrected.ceilingDb, 5, 60)
+    : null;
+  const baseGains = corrected.baseGains || [];
+  let ended = false;
+  return {
+    async pull() {
+      while (!ended) {
+        const block = await base.pull();
+        let out;
+        if (block) {
+          for (let ch = 0; ch < plan.songChannels; ch++) vmApplyGainStepsToArray(block.data[ch], 0, block.length, baseGains);
+          out = await correction.push(block.data, block.length);
+        } else {
+          ended = true;
+          out = await correction.finish();
+        }
+        if (out.length > 0) {
+          const limited = limiter ? limiter.push(out.data, out.length) : out;
+          if (limited.length > 0) return limited;
+        }
+      }
+      return null;
+    }
+  };
+}
+
 async function vmEnsureSegmentedSectionTargets(plan, shouldCancel, onProgress) {
   if (!plan.section || plan.section.targets) return;
   const reader = vmCreateSegmentedSongReader(plan, { prepass: true, shouldCancel, onSegment: onProgress });
@@ -702,12 +834,17 @@ function vmCreateStreamingLufs(numCh, n, sr) {
 async function vmSegmentedPass(plan, opts) {
   const numCh = plan.songChannels;
   const shouldCancel = opts.shouldCancel;
-  const songReader = vmCreateSegmentedSongReader(plan, {
+  const songMode = {
     mastered: !!opts.mastered,
     ceilingDb: opts.ceilingDb,
     shouldCancel,
     onSegment: opts.onProgress ? (done, total) => opts.onProgress(done / total) : null,
-  });
+  };
+  // opts.corrected: the song after the reference correction (see
+  // vmCreateCorrectedSongReader); without it, the song before it.
+  const songReader = opts.corrected
+    ? vmCreateCorrectedSongReader(plan, songMode, opts.corrected)
+    : vmCreateSegmentedSongReader(plan, songMode);
   const srcScanners = [];
   if (opts.srcTp) {
     for (let ch = 0; ch < numCh; ch++) {
@@ -789,8 +926,39 @@ function vmSegmentProgress(statusEl, label) {
   return (ratio) => vmSegmentStatus(statusEl, `${label} ${Math.round(ratio * 100)}%`);
 }
 
+// The true peak loop of applyFinalLookaheadLimiterToBuffer(..., true): up to
+// two gain steps, each measured on the song with the steps before it.
+// Returns the steps and the last measurement when it was taken with all of
+// them (null when the last step was added after it).
+async function vmSegmentedTruePeakSteps(plan, ceilingDb, passOptions, onMeasure) {
+  const ceilingLin = Math.pow(10, ceilingDb / 20);
+  const gains = [];
+  let last = null;
+  for (let iter = 0; iter < 2; iter++) {
+    last = await vmSegmentedPass(plan, Object.assign({}, passOptions, { srcGains: gains, srcTp: true }, onMeasure()));
+    if (last.srcTp <= ceilingLin * 1.001) break;
+    const step = vmGainStepFromDb(20 * Math.log10(Math.max(ceilingLin / last.srcTp, 1e-12)));
+    last = null;
+    if (step != null) gains.push(step);
+    else break;
+  }
+  return { gains, last };
+}
+
+// With a reference correction: the steps of the song before the correction
+// (assembleFullSong(ceilingDb, true)) and the ceiling of the limiter after
+// it, for vmCreateCorrectedSongReader. Null without a correction.
+async function vmSegmentedCorrectionSetup(plan, ceilingDb, shouldCancel, progress) {
+  if (!plan.correction) return null;
+  const { gains } = await vmSegmentedTruePeakSteps(plan, ceilingDb,
+    { mastered: true, ceilingDb, shouldCancel },
+    () => ({ onProgress: progress('補正前のTrue Peakを確認中') }));
+  return { baseGains: gains, ceilingDb };
+}
+
 // YouTube export, segmented. Mirrors, step for step:
 //   assembleFullSong(-1.5, true)                       (limiter, true peak steps)
+//   [applyReferenceCorrectionForExport(base, c, -1.5)] (correction, limiter, true peak steps)
 //   masterForYouTube(base)                              (LUFS gain, true peak, LUFS check)
 //   exportBufferAsWav(..., { finalCeilingDb: -1.5 })   (resample, true peak, encode)
 // Every gain is kept as a step and applied to the samples as they pass.
@@ -803,16 +971,20 @@ async function vmExportYouTubeSegmented(plan, statusEl, options) {
   const targetLufs = -14.0;
   let passNo = 0;
   const label = (what) => `YouTube用書き出し(分割処理${++passNo}): ${what}`;
+  let corrected = null;
   const measure = async (gains, what) => vmSegmentedPass(plan, {
-    mastered: true, ceilingDb, srcGains: gains, srcTp: true, srcLufs: true, shouldCancel,
+    mastered: true, ceilingDb, corrected, srcGains: gains, srcTp: true, srcLufs: true, shouldCancel,
     onProgress: vmSegmentProgress(statusEl, label(what)),
   });
 
   if (plan.section) {
     await vmEnsureSegmentedSectionTargets(plan, shouldCancel, vmSegmentProgress(statusEl, label('セクションバランスを解析中')));
   }
+  corrected = await vmSegmentedCorrectionSetup(plan, ceilingDb, shouldCancel,
+    (what) => vmSegmentProgress(statusEl, label(what)));
 
-  // assembleFullSong(-1.5, true): up to two true peak gain steps.
+  // assembleFullSong(-1.5, true), or with a correction the true peak loop
+  // after it: up to two true peak gain steps.
   const gains = [];
   let base = null;
   for (let iter = 0; iter < 2; iter++) {
@@ -862,7 +1034,7 @@ async function vmExportYouTubeSegmented(plan, statusEl, options) {
 
   // exportBufferAsWav: true peak after conversion, then encode.
   const post = await vmSegmentedPass(plan, {
-    mastered: true, ceilingDb, srcGains: gains, srcLufs: finalLufs == null && isFinite(base.srcLufs),
+    mastered: true, ceilingDb, corrected, srcGains: gains, srcLufs: finalLufs == null && isFinite(base.srcLufs),
     targetSr, targetTp: true, shouldCancel,
     onProgress: vmSegmentProgress(statusEl, label(`最終True Peak ${ceilingDb.toFixed(1)} dBTPを確認中`)),
   });
@@ -873,7 +1045,7 @@ async function vmExportYouTubeSegmented(plan, statusEl, options) {
 
   const filename = `vocal_mix_youtube_master_${bitDepth}bit_${targetSr}hz.wav`;
   const encoded = await vmSegmentedPass(plan, {
-    mastered: true, ceilingDb, srcGains: gains, targetSr, targetGains, shouldCancel,
+    mastered: true, ceilingDb, corrected, srcGains: gains, targetSr, targetGains, shouldCancel,
     encode: { filename, bitDepth, statusEl },
   });
   if (vmSegmentSaved(encoded.saveResult) && finalLufs != null && isFinite(finalLufs)) {
@@ -883,6 +1055,7 @@ async function vmExportYouTubeSegmented(plan, statusEl, options) {
 }
 
 // Premaster export, segmented. Mirrors assembleFullSongUnmastered,
+// [applyReferenceCorrectionForExport(..., null): correction, no limiter],
 // vmPremasterAtTargetRate, prepareFireLitPremaster(-4.0) and
 // exportBufferAsWav (no final ceiling).
 async function vmExportPremasterSegmented(plan, statusEl, options) {
@@ -893,8 +1066,9 @@ async function vmExportPremasterSegmented(plan, statusEl, options) {
   const ceilingLin = Math.pow(10, ceilingDb / 20);
   let passNo = 0;
   const label = (what) => `Premaster書き出し(分割処理${++passNo}): ${what}`;
+  const corrected = plan.correction ? { baseGains: [], ceilingDb: null } : null;
   const targetPass = (targetGains, what) => vmSegmentedPass(plan, {
-    mastered: false, targetSr, targetGains, targetTp: true, shouldCancel,
+    mastered: false, corrected, targetSr, targetGains, targetTp: true, shouldCancel,
     onProgress: vmSegmentProgress(statusEl, label(what)),
   });
 
@@ -925,7 +1099,7 @@ async function vmExportPremasterSegmented(plan, statusEl, options) {
 
   const filename = `vocal_mix_retsu_premaster_${bitDepth}bit_${targetSr}hz.wav`;
   const encoded = await vmSegmentedPass(plan, {
-    mastered: false, targetSr, targetGains, targetTp: !finalKnown, shouldCancel,
+    mastered: false, corrected, targetSr, targetGains, targetTp: !finalKnown, shouldCancel,
     encode: { filename, bitDepth, statusEl },
   });
   if (!finalKnown) finalTruePeak = encoded.targetTp;
@@ -933,6 +1107,50 @@ async function vmExportPremasterSegmented(plan, statusEl, options) {
     statusEl.textContent += ` / ${dbfs(finalTruePeak).toFixed(2)} dBTP / 全体Gain ${totalGainDb < -0.01 ? totalGainDb.toFixed(2) + ' dB' : '変更なし'} / 分割処理`;
   }
   return { targetGains, gainDb: totalGainDb, finalTruePeakDb: dbfs(finalTruePeak), passes: passNo + 1 };
+}
+
+// Normal export with a reference correction, segmented. Mirrors:
+//   assembleFullSong(-0.3, true)                       (limiter, true peak steps)
+//   applyReferenceCorrectionForExport(src, c, -0.3)    (correction, limiter, true peak steps)
+//   exportBufferAsWav(..., { finalCeilingDb: -0.3 })   (resample, true peak, encode)
+// Without a correction the normal export reuses the kept song instead.
+async function vmExportFinalSegmented(plan, statusEl, options) {
+  const shouldCancel = options.shouldCancel;
+  const targetSr = options.targetSr;
+  const bitDepth = options.bitDepth;
+  const ceilingDb = -0.3;
+  const ceilingLin = Math.pow(10, ceilingDb / 20);
+  let passNo = 0;
+  const label = (what) => `書き出し(分割処理${++passNo}): ${what}`;
+  const progress = (what) => vmSegmentProgress(statusEl, label(what));
+
+  if (plan.section) {
+    await vmEnsureSegmentedSectionTargets(plan, shouldCancel, progress('セクションバランスを解析中'));
+  }
+  const corrected = await vmSegmentedCorrectionSetup(plan, ceilingDb, shouldCancel, progress);
+  const { gains } = await vmSegmentedTruePeakSteps(plan, ceilingDb,
+    { mastered: true, ceilingDb, corrected, shouldCancel },
+    () => ({ onProgress: progress('True Peakを確認中') }));
+
+  // exportBufferAsWav: true peak after conversion, then encode.
+  const post = await vmSegmentedPass(plan, {
+    mastered: true, ceilingDb, corrected, srcGains: gains, targetSr, targetTp: true, shouldCancel,
+    onProgress: progress(`最終True Peak ${ceilingDb.toFixed(1)} dBTPを確認中`),
+  });
+  const targetGains = [];
+  if (post.targetTp > ceilingLin) {
+    const targetLin = Math.pow(10, (ceilingDb - 0.02) / 20);
+    const step = vmGainStepFromDb(20 * Math.log10(targetLin / Math.max(post.targetTp, 1e-12)));
+    if (step != null) targetGains.push(step);
+  }
+
+  const filename = `vocal_mix_final_${bitDepth}bit_${targetSr}hz.wav`;
+  const encoded = await vmSegmentedPass(plan, {
+    mastered: true, ceilingDb, corrected, srcGains: gains, targetSr, targetGains, shouldCancel,
+    encode: { filename, bitDepth, statusEl },
+  });
+  if (vmSegmentSaved(encoded.saveResult)) statusEl.textContent += ' / 分割処理';
+  return { gains, targetGains, passes: passNo + 1 };
 }
 
 function vmIsExportMemoryLimit(e) {
