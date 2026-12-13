@@ -89,7 +89,7 @@ async function applyKWeightingCompactCooperative(samples, sr, shouldCancel) {
       err.code = 'VM_EXPORT_CANCELLED';
       throw err;
     }
-    if (end < samples.length) await yieldToBrowser();
+    if (end < samples.length) await yieldToBrowserIfDue();
   }
 
   return out;
@@ -176,7 +176,7 @@ async function accumulateKWeightedBlockPowersWasmCooperative(
       err.code = 'VM_EXPORT_CANCELLED';
       throw err;
     }
-    if (end < samples.length) await yieldToBrowser();
+    if (end < samples.length) await yieldToBrowserIfDue();
   }
 
   blockPowers.set(blockView);
@@ -245,7 +245,7 @@ async function accumulateKWeightedBlockPowersCooperative(
       err.code = 'VM_EXPORT_CANCELLED';
       throw err;
     }
-    if (end < samples.length) await yieldToBrowser();
+    if (end < samples.length) await yieldToBrowserIfDue();
   }
 
   return bi;

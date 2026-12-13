@@ -33,7 +33,9 @@ jobs:
           for t in mix-decision-regression analysis-regression export-source-regression \
                    final-export-memory-regression ios-save-regression ios-wav-preflight-regression \
                    premaster-memory-regression upload-picker-regression wav-integrity-regression \
-                   youtube-master-regression limiter-quality; do
+                   youtube-master-regression limiter-quality limiter-inplace-equivalence \
+                   export-reuse-equivalence premaster-keeps-vocal segmented-export-equivalence \
+                   reference-match-v2-stream-equivalence split-source-end-confirm memory-tidy-regression one-go-source-end-confirm app-dc-block; do
             echo "::group::$t"; node "tests/$t.cjs"; echo "::endgroup::"
           done
 
@@ -86,6 +88,30 @@ jobs:
         run: node tests/memory-test-page.cjs
       - name: Audio session (silent switch)
         run: node tests/audio-session.cjs
+      - name: Segment seam measurement (prints differences only)
+        run: node tests/segment-seam-measurement.cjs
+      - name: App reverb vs ConvolverNode (prints differences and speed)
+        run: node tests/app-reverb-vs-convolver.cjs
+      - name: Mix render with the app reverb (segments identical; prints difference from the browser reverb)
+        run: node tests/app-reverb-mix.cjs
+      - name: Split Mix render (byte-identical to the usual Mix)
+        run: node tests/split-mix-browser.cjs
+      - name: Split Mix with the app's own chain (byte-identical to the usual Mix)
+        run: node tests/app-chain-split-browser.cjs
+      - name: Split Harmony render (byte-identical to the usual Harmony)
+        run: node tests/split-harmony-browser.cjs
+      - name: Segmented export (byte-identical to the usual export)
+        run: node tests/segmented-export-browser.cjs
+      - name: Split full-song assembly (byte-identical to the one-go build)
+        run: node tests/split-assembly-browser.cjs
+      - name: Fewer kept copies on iPhone (same samples as the usual copies)
+        run: node tests/lean-copies-browser.cjs
+      - name: FX render plays the source directly (same samples as the old copies)
+        run: node tests/fx-render-browser.cjs
+      - name: Reference correction limiter writes into the corrected buffer (same samples)
+        run: node tests/reference-correction-memory-browser.cjs
+      - name: Segmented export with a reference correction (byte-identical to the usual export)
+        run: node tests/segmented-correction-browser.cjs
       - name: End-to-end baseline (bit-exact, Chromium only)
         if: matrix.browser == 'chromium'
         run: node tests/baseline-metrics.cjs --check docs/baseline/chromium.json

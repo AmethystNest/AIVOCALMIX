@@ -32,7 +32,11 @@ function validateHarmonyRenderMemory(buffer, targetSr) {
   return estimate;
 }
 
-function estimateFinalExportPeakMemory(buffer, bitDepth, targetSampleRate, finishMode) {
+// options.reuseSong: normal export straight from the kept song buffer
+// (exportSongBufferAsWavStreaming). Nothing is built again and no full-length
+// copy is made: the kept song stays, plus the WAV parts. Small fixed-size
+// chunk buffers are covered by the margin.
+function estimateFinalExportPeakMemory(buffer, bitDepth, targetSampleRate, finishMode, options) {
   if (!buffer) return { peakBytes: 0 };
 
   const channels = Math.max(2, buffer.numberOfChannels || 1);
@@ -44,6 +48,12 @@ function estimateFinalExportPeakMemory(buffer, bitDepth, targetSampleRate, finis
   const sourceBytes = sourceFrames * channels * 4;
   const targetBytes = targetFrames * channels * 4;
   const wavBytes = 44 + targetFrames * channels * bytesPerSample;
+
+  if (options && options.reuseSong) {
+    const encodingPeak = sourceBytes + wavBytes;
+    const peakBytes = Math.ceil(encodingPeak * 1.20);
+    return { peakBytes, assemblyPeak: 0, encodingPeak, sourceBytes, targetBytes, wavBytes, targetFrames, channels, sampleRate: targetSr, reuseSong: true };
+  }
 
   // The already-rendered mix stays in state while assembleFullSong builds the
   // instrumental mix and the limiter output. OfflineAudioContext and source
@@ -59,8 +69,8 @@ function estimateFinalExportPeakMemory(buffer, bitDepth, targetSampleRate, finis
   return { peakBytes, assemblyPeak, encodingPeak, sourceBytes, targetBytes, wavBytes, targetFrames, channels, sampleRate: targetSr };
 }
 
-function validateFinalExportMemory(buffer, bitDepth, targetSampleRate, finishMode) {
-  const estimate = estimateFinalExportPeakMemory(buffer, bitDepth, targetSampleRate, finishMode);
+function validateFinalExportMemory(buffer, bitDepth, targetSampleRate, finishMode, options) {
+  const estimate = estimateFinalExportPeakMemory(buffer, bitDepth, targetSampleRate, finishMode, options);
   const limit = getWavExportMemoryLimit();
   if (estimate.peakBytes > limit) {
     const deviceHint = VM_RESOURCE_POLICY && VM_RESOURCE_POLICY.deviceMemoryGB

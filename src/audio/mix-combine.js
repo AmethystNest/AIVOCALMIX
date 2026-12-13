@@ -105,7 +105,7 @@ async function gatedRmsDbCooperative(samples, sr, frameMs) {
       const a = Math.abs(samples[i]);
       if (a > peak) peak = a;
     }
-    if (end < n) await yieldToBrowser();
+    if (end < n) await yieldToBrowserIfDue();
   }
 
   const gateThreshold = peak * Math.pow(10, -40 / 20);
@@ -121,7 +121,7 @@ async function gatedRmsDbCooperative(samples, sr, frameMs) {
       count += frameSize;
     }
     frameCounter++;
-    if ((frameCounter & frameYieldMask) === 0) await yieldToBrowser();
+    if ((frameCounter & frameYieldMask) === 0) await yieldToBrowserIfDue();
   }
 
   if (count === 0) {
@@ -129,7 +129,7 @@ async function gatedRmsDbCooperative(samples, sr, frameMs) {
     for (let start = 0; start < n; start += chunkSize) {
       const end = Math.min(n, start + chunkSize);
       for (let i = start; i < end; i++) fallbackSum += samples[i] * samples[i];
-      if (end < n) await yieldToBrowser();
+      if (end < n) await yieldToBrowserIfDue();
     }
     return dbfs(Math.sqrt(fallbackSum / Math.max(1, n)));
   }
@@ -160,7 +160,7 @@ async function gatedRmsDbFromAudioBufferCooperative(buffer, sr, frameMs) {
       const v = Math.abs(s);
       if (v > peak) peak = v;
     }
-    if (end < length) await yieldToBrowser();
+    if (end < length) await yieldToBrowserIfDue();
   }
 
   const gateThreshold = peak * Math.pow(10, -40 / 20);
@@ -179,7 +179,7 @@ async function gatedRmsDbFromAudioBufferCooperative(buffer, sr, frameMs) {
       count += frameSize;
     }
     frameCounter++;
-    if ((frameCounter & 31) === 0) await yieldToBrowser();
+    if ((frameCounter & 31) === 0) await yieldToBrowserIfDue();
   }
 
   if (count === 0) {
@@ -190,7 +190,7 @@ async function gatedRmsDbFromAudioBufferCooperative(buffer, sr, frameMs) {
         const s = b ? (a[i] + b[i]) / 2 : a[i];
         fallbackSum += s * s;
       }
-      if (end < length) await yieldToBrowser();
+      if (end < length) await yieldToBrowserIfDue();
     }
     return dbfs(Math.sqrt(fallbackSum / Math.max(1, length)));
   }
@@ -234,7 +234,7 @@ async function finalizeVocalLevelAgainstInstrumental(vocalBuffer, sr, manualTrim
     const dst = out.getChannelData(ch);
     for (let i = 0; i < src.length; i++) {
       dst[i] = src[i] * gainLin;
-      if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+      if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
     }
   }
   console.log('[Vocal最終レベル補正(目標値方式)]', {
@@ -244,14 +244,29 @@ async function finalizeVocalLevelAgainstInstrumental(vocalBuffer, sr, manualTrim
     Harmony合算: !!harmonyBuf,
   });
   // ゲイン適用後のクリップ防止(中間段なので、実際に天井を超えた時だけ働く保険)
+  // `out` was made just above, so the same limiter can write into it instead
+  // of into another full-length copy (src/render/split-harmony.js; same samples).
+  if (typeof vmStreamingLinkedLimiterInPlace === 'function' && (out.numberOfChannels === 1 || out.numberOfChannels === 2)) {
+    const maxPeak = await measureBufferSamplePeakCooperative(out);
+    if (maxPeak <= Math.pow(10, -0.1 / 20)) return out;
+    const chans = [];
+    for (let ch = 0; ch < out.numberOfChannels; ch++) chans.push(out.getChannelData(ch));
+    await vmStreamingLinkedLimiterInPlace(chans, sr, -0.1, 5, 60);
+    return out;
+  }
   return await applySafetyLimiterIfNeeded(out, -0.1);
 }
 
-async function combineWithInstrumental(buf) {
+// ownsBuf: true when `buf` was rendered for this call only (nobody else keeps
+// it), so the section balance gain can be written into it directly.
+async function combineWithInstrumental(buf, ownsBuf) {
   if (!state.instBuffer) return buf; // 伴奏未アップロードならそのまま
   const sr = buf.sampleRate;
   const instResampled = await resampleIfNeeded(state.instBuffer, sr);
   let instTreated = await applyInstrumentalTreatment(instResampled, sr);
+  // A resampled or treated instrumental is a fresh render for this call; the
+  // uploaded one (state.instBuffer) must stay untouched.
+  const ownsInst = instTreated !== state.instBuffer;
 
   // マスキングが疑われる場合、decideChainが'ducking'ステップを出している。
   // ボーカル(+ハモリ)側のエンベロープを使って伴奏を動的にダッキングする
@@ -262,14 +277,15 @@ async function combineWithInstrumental(buf) {
     // D113: サイドチェイン用にVocal全曲monoコピーを作らず直接解析。
     const gainCurve = await computeDuckingGainCurveFromAudioBuffer(buf, sr, duckingStep.params.amount);
     const numCh = instTreated.numberOfChannels;
-    const ducked = audioCtx.createBuffer(numCh, instTreated.length, sr);
+    // Same multiply either way; writing in place skips one full-length copy.
+    const ducked = ownsInst ? instTreated : audioCtx.createBuffer(numCh, instTreated.length, sr);
     for (let ch = 0; ch < numCh; ch++) {
       const src = instTreated.getChannelData(ch);
       const dst = ducked.getChannelData(ch);
       const n = Math.min(src.length, gainCurve.length);
       for (let i = 0; i < n; i++) {
         dst[i] = src[i] * gainCurve[i];
-        if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+        if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
       }
       for (let i = n; i < src.length; i++) dst[i] = src[i];
     }
@@ -285,14 +301,14 @@ async function combineWithInstrumental(buf) {
     // D114: 伴奏全体のmonoコピーを作らず、AudioBufferから直接区間エネルギーを測定。
     const gainCurve = await computeSectionBalanceGainCurveFromAudioBuffer(instTreated, sr, sectionBalanceStep.params);
     const numCh = buf.numberOfChannels;
-    const adjusted = audioCtx.createBuffer(numCh, buf.length, sr);
+    const adjusted = ownsBuf ? buf : audioCtx.createBuffer(numCh, buf.length, sr);
     for (let ch = 0; ch < numCh; ch++) {
       const src = buf.getChannelData(ch);
       const dst = adjusted.getChannelData(ch);
       const n = Math.min(src.length, gainCurve.length);
       for (let i = 0; i < n; i++) {
         dst[i] = src[i] * gainCurve[i];
-        if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+        if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
       }
       for (let i = n; i < src.length; i++) dst[i] = src[i];
     }
@@ -315,10 +331,22 @@ async function combineWithInstrumental(buf) {
 // estimateTruePeak()でTrue Peakを実測し、まだ目標を超えていれば
 // 超過分だけ追加でゲインを下げて再確認する(最大2回まで)。
 // True Peak推定自体に処理時間がかかるため、常時ではなく引数で選べるようにする。
-async function applyFinalLookaheadLimiterToBuffer(buffer, ceilingDb, truePeakSafe) {
+// inPlace: the caller owns `buffer` and lets the limiter overwrite it, which
+// avoids a second full-song buffer. The output samples are the same.
+async function applyFinalLookaheadLimiterToBuffer(buffer, ceilingDb, truePeakSafe, inPlace) {
   const sr = buffer.sampleRate;
-  const out = audioCtx.createBuffer(buffer.numberOfChannels, buffer.length, sr);
-  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+  let out;
+  if (inPlace && (buffer.numberOfChannels === 1 || buffer.numberOfChannels === 2)) {
+    out = buffer;
+    const chans = [];
+    for (let ch = 0; ch < buffer.numberOfChannels; ch++) chans.push(buffer.getChannelData(ch));
+    // Stereo-linked detection gives both channels the same window, so it is built once.
+    const { windowMin, lookahead } = await buildLinkedLimiterWindow(chans, sr, ceilingDb, 5);
+    for (const data of chans) await applyLookaheadLimiterInPlace(data, sr, windowMin, lookahead, 60);
+  } else {
+    out = audioCtx.createBuffer(buffer.numberOfChannels, buffer.length, sr);
+  }
+  if (out !== buffer) for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
     // D187: 最終AudioBufferのチャンネルへ直接書き込み、processed全曲配列を省く。
     // Stereo: both channels are detected together so they get identical gain.
     const linked = buffer.numberOfChannels === 2 ? buffer.getChannelData(1 - ch) : undefined;

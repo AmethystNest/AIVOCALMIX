@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const code = fs.readFileSync(path.join(__dirname, '../src/audio/wav-codec.js'), 'utf8');
 const context = vm.createContext({
   Blob, ArrayBuffer, DataView, Float32Array, Uint32Array,
-  Math, Date, setTimeout, yieldToBrowser: async () => {}
+  Math, Date, setTimeout, yieldToBrowser: async () => {}, yieldToBrowserIfDue: async () => {}
 });
 vm.runInContext(code, context);
 

@@ -13,10 +13,38 @@ const REVERB_CHARACTERS = {
   plate: { exponent: 1.6, damp: 0.12 },
   hall: { exponent: 1.9, damp: 0.32 },
 };
-async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, character) {
+// Reverb impulses are noise. The noise comes from a generator seeded by the
+// impulse's settings (sample rate, decay, pre-delay, channels, character) and
+// a label naming the reverb (Mix vocal, Harmony, FX on the vocal or on the
+// harmony), so the same settings always give the same impulse: rendering
+// again with the same settings gives the same samples, a lean-mode volume
+// change (src/render/lean-copies.js) included. Different labels and the two
+// channels get unrelated noise, as separate Math.random draws did before.
+function vmReverbNoiseSeed(text) {
+  // FNV-1a, 32 bit.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+function vmReverbNoise(seed) {
+  // mulberry32: uniform in [0, 1), like Math.random.
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, character, label) {
   numChannels = numChannels || 2;
   const c = REVERB_CHARACTERS[character] || REVERB_CHARACTERS.hall;
   const sr = ctx.sampleRate;
+  const seedText = `${label || ''}|${sr}|${decaySec}|${predelayMs}|${numChannels}|${character}`;
   const predelaySamples = Math.floor((predelayMs / 1000) * sr);
   // L/Rで減衰時間・プリディレイをずらすため、バッファ長は「最も長くなる側」
   // に合わせて確保する(L基準のままだとRの伸ばした分が頭打ちになり、
@@ -34,6 +62,7 @@ async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, charac
     // なく、この違いこそが自然な広がりの手がかりになる。
     // (以前は乱数だけが違い、減衰カーブ・ローパス特性・長さが完全に同一
     // だったため、L/Rの相関が高く広がりが出にくかった)
+    const noise = vmReverbNoise(vmReverbNoiseSeed(`${seedText}|${ch}`));
     const chOffset = ch === 0 ? 0 : 1;
     const decayForCh = decaySec * (1 + chOffset * 0.06);   // Rはわずかに長く残る
     const dampForCh = Math.min(0.95, c.damp * (1 + chOffset * 0.10)); // Rはわずかに高域が鈍る
@@ -42,13 +71,13 @@ async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, charac
       if (i < predelayForCh) { data[i] = 0; continue; }
       const t = (i - predelayForCh) / sr;
       if (t >= decayForCh) { data[i] = 0; continue; }
-      const raw = Math.random() * 2 - 1;
+      const raw = noise() * 2 - 1;
       lp = lp + (raw - lp) * (1 - dampForCh); // 簡易ローパス。dampが大きいほど高域が鈍る(Room向け)
       data[i] = lp * Math.pow(1 - t / decayForCh, c.exponent);
 
       // D224: 長いRoom/Plate IR生成中も定期的にUIへ制御を返す。
-      // 乱数生成順・減衰式・ダンピング式は変更しない。
-      if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+      // 減衰式・ダンピング式は変更しない。
+      if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
     }
     await yieldToBrowser();
   }
@@ -155,7 +184,7 @@ async function applyGainRidingCooperative(samples, sr, params) {
     if (db > gateDb && db < targetDb) boost = Math.min(maxBoostDb, (targetDb - db) * 0.45);
     desired[k] = Math.pow(10, boost / 20);
 
-    if ((k & 127) === 0 && k > 0) await yieldToBrowser();
+    if ((k & 127) === 0 && k > 0) await yieldToBrowserIfDue();
   }
 
   const atk = Math.exp(-1 / (sr * 0.035));
@@ -172,7 +201,7 @@ async function applyGainRidingCooperative(samples, sr, params) {
     g = c * g + (1 - c) * dg;
     out[i] = samples[i] * g;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   return out;
@@ -213,7 +242,7 @@ async function applyGainRidingStereoCooperative(left, right, sr, params) {
     }
     desired[k] = Math.pow(10, boost / 20);
 
-    if ((k & 127) === 0 && k > 0) await yieldToBrowser();
+    if ((k & 127) === 0 && k > 0) await yieldToBrowserIfDue();
   }
 
   const atk = Math.exp(-1 / (sr * 0.035));
@@ -232,7 +261,7 @@ async function applyGainRidingStereoCooperative(left, right, sr, params) {
     outL[i] = left[i] * g;
     outR[i] = right[i] * g;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   if (left.length > n) outL.set(left.subarray(n), n);
@@ -260,7 +289,7 @@ async function applyExpanderCooperative(samples, sr, thresholdDb, ratio, attackM
       gain = Math.pow(level / thresholdLin, ratio - 1);
     }
     out[i] = samples[i] * gain;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -295,7 +324,7 @@ async function applyExpanderStereoCooperative(left, right, sr, thresholdDb, rati
     outL[i] = left[i] * gain;
     outR[i] = right[i] * gain;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   if (left.length > n) outL.set(left.subarray(n), n);
@@ -334,7 +363,7 @@ async function applyReverbTailGateCooperative(samples, sr, opts) {
     gain = c * gain + (1 - c) * targetGain;
     out[i] = samples[i] * gain;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -377,7 +406,7 @@ async function applyReverbTailGateStereoCooperative(left, right, sr, opts) {
     outL[i] = left[i] * gain;
     outR[i] = right[i] * gain;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   if (left.length > n) outL.set(left.subarray(n), n);
@@ -407,7 +436,7 @@ async function applyClickReductionCooperative(samples, sr) {
       reducedCount++;
     }
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return { samples: out, reducedCount };
 }
@@ -432,7 +461,7 @@ async function applyClickReductionStereoCooperative(left, right, sr) {
       reducedCount++;
       i+=Math.max(1,Math.floor(windowSize/2));
     }
-    if((i&131071)===0&&i>0)await yieldToBrowser();
+    if((i&131071)===0&&i>0)await yieldToBrowserIfDue();
   }
   return{left:outL,right:outR,reducedCount};
 }
@@ -454,7 +483,7 @@ async function detectClippingCooperative(samples, opts) {
              Math.abs(samples[j]) >= threshold &&
              (samples[j] >= 0 ? 1 : -1) === sign) {
         j++;
-        if ((j & 131071) === 0) await yieldToBrowser();
+        if ((j & 131071) === 0) await yieldToBrowserIfDue();
       }
       if (j - i >= minRun) {
         runs.push({ start: i, end: j, sign });
@@ -465,7 +494,7 @@ async function detectClippingCooperative(samples, opts) {
       i++;
     }
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   return { runs, clippedRatio: samples.length ? clippedSamples / samples.length : 0 };
@@ -497,7 +526,7 @@ async function repairClippingCooperative(samples, opts) {
     }
     repaired++;
 
-    if ((ri & 127) === 0 && ri > 0) await yieldToBrowser();
+    if ((ri & 127) === 0 && ri > 0) await yieldToBrowserIfDue();
   }
 
   return { samples: out, repairedRuns: repaired, skippedRuns: skipped };
@@ -553,7 +582,7 @@ async function repairClippingStereoCooperative(left, right, opts) {
         if (Math.abs(left[j]) >= threshold) lCount++;
         if (Math.abs(right[j]) >= threshold) rCount++;
         j++;
-        if ((j & 131071) === 0) await yieldToBrowser();
+        if ((j & 131071) === 0) await yieldToBrowserIfDue();
       }
 
       if (j - i >= minRun) {
@@ -575,7 +604,7 @@ async function repairClippingStereoCooperative(left, right, opts) {
       i++;
     }
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   return {
@@ -608,7 +637,7 @@ async function detectAndReduceBreathsCooperative(samples, sr, opts) {
     }
     frames.push({ start, rms: Math.sqrt(sumSq / frameSize), zcr: zc / frameSize });
     frameNo++;
-    if ((frameNo & 127) === 0) await yieldToBrowser();
+    if ((frameNo & 127) === 0) await yieldToBrowserIfDue();
   }
 
   const out = samples.slice();
@@ -636,7 +665,7 @@ async function detectAndReduceBreathsCooperative(samples, sr, opts) {
           const distStart = k - segStart, distEnd = segEnd - k;
           const fadeFactor = Math.max(0, Math.min(1, Math.min(distStart, distEnd) / fadeLen));
           out[k] *= 1 - (1 - reduceTo) * fadeFactor;
-          if ((k & 131071) === 0 && k > segStart) await yieldToBrowser();
+          if ((k & 131071) === 0 && k > segStart) await yieldToBrowserIfDue();
         }
         reducedCount++;
       }
@@ -645,7 +674,7 @@ async function detectAndReduceBreathsCooperative(samples, sr, opts) {
       i++;
     }
 
-    if ((i & 127) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 127) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   return { samples: out, reducedCount };
@@ -686,7 +715,7 @@ async function detectAndReduceBreathsStereoCooperative(left, right, sr, opts) {
     );
     zcrValues[frameNo] = Math.max(zcL,zcR)/frameSize;
     frameNo++;
-    if ((frameNo & 127) === 0) await yieldToBrowser();
+    if ((frameNo & 127) === 0) await yieldToBrowserIfDue();
   }
 
   const outL = left.slice(), outR = right.slice();
@@ -712,13 +741,13 @@ async function detectAndReduceBreathsStereoCooperative(left, right, sr, opts) {
           const fadeFactor=Math.max(0,Math.min(1,Math.min(distStart,distEnd)/fadeLen));
           const gain=1-(1-reduceTo)*fadeFactor;
           outL[k]*=gain; outR[k]*=gain;
-          if ((k & 131071) === 0 && k > segStart) await yieldToBrowser();
+          if ((k & 131071) === 0 && k > segStart) await yieldToBrowserIfDue();
         }
         reducedCount++;
       }
       i = j > i ? j : i + 1;
     } else i++;
-    if ((i & 127) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 127) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return { left:outL, right:outR, reducedCount };
 }
@@ -802,7 +831,7 @@ async function applyPrecisionDeEsserStereoCooperative(left, right, sr, params) {
     outL[i] = left[i] * gain;
     outR[i] = right[i] * gain;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   if (left.length > n) outL.set(left.subarray(n), n);
@@ -908,7 +937,7 @@ async function applyPrecisionCompressorStereoCooperative(left, right, sr, params
     outL[i] = stage1L * gain2;
     outR[i] = stage1R * gain2;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   if (left.length > n) outL.set(left.subarray(n), n);
@@ -925,7 +954,7 @@ async function sanitizeStereoFiniteCooperative(left, right) {
   for (let i = 0; i < n; i++) {
     if (!Number.isFinite(left[i])) { left[i] = 0; repaired++; }
     if (!Number.isFinite(right[i])) { right[i] = 0; repaired++; }
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   for (let i=n;i<left.length;i++) if (!Number.isFinite(left[i])) { left[i]=0; repaired++; }
   for (let i=n;i<right.length;i++) if (!Number.isFinite(right[i])) { right[i]=0; repaired++; }

@@ -17,7 +17,7 @@ const dsp = read('src/dsp/sample-dsp.js');
 const wasmHelpers = dsp.slice(dsp.indexOf('function vmDecodeBase64Bytes('), dsp.indexOf('async function vmEnsureWasmDspRuntime('));
 assert.ok(wasmHelpers.length > 0, 'WASM helpers not found');
 
-const context = { console, WebAssembly, atob, performance, setTimeout, yieldToBrowser: async () => {} };
+const context = { console, WebAssembly, atob, performance, setTimeout, yieldToBrowser: async () => {}, yieldToBrowserIfDue: async () => {} };
 vm.createContext(context);
 vm.runInContext(`${wasmHelpers}\n${read('src/analysis/spectrum-core.js')}\n${read('src/analysis/vocal-analysis.js')}\n` +
   'this.api = { analyze, analyzeRelative };', context);

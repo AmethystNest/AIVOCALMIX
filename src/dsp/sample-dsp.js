@@ -375,7 +375,7 @@ async function applyTransientBoost(samples, sr, boostDb) {
 
     // D283: 長尺Harmonyでメインスレッドを占有し続けない。
     // 計算式・出力値は変更せず、一定sampleごとにUIへ制御を返す。
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -408,7 +408,7 @@ async function computeDuckingGainCurveFromAudioBuffer(buffer, sr, amount) {
     const db = 20 * Math.log10(Math.max(level, 1e-6));
     const normalized = Math.min(1, Math.max(0, (db + 40) / 30));
     gain[i] = 1 - amount * normalized;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   const smoothCoef = Math.exp(-1 / (sr * 0.12));
@@ -416,7 +416,7 @@ async function computeDuckingGainCurveFromAudioBuffer(buffer, sr, amount) {
   for (let i = 0; i < gain.length; i++) {
     smoothed = smoothCoef * smoothed + (1 - smoothCoef) * gain[i];
     gain[i] = smoothed;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return gain;
 }
@@ -511,7 +511,7 @@ async function computeSectionBalanceGainCurveFromAudioBuffer(buffer, sr, opts) {
     const w = Math.min(numWindows - 1, Math.floor(i / windowSize));
     currentGainDb = smoothCoef * currentGainDb + (1 - smoothCoef) * windowTargetGainDb[w];
     gainCurve[i] = Math.pow(10, currentGainDb / 20);
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return gainCurve;
 }
@@ -709,7 +709,7 @@ async function vmProcessBiquadWasmCooperative(samples, coeffs) {
     );
 
     out.set(scratch.subarray(0, len), start);
-    if (end < samples.length) await yieldToBrowser();
+    if (end < samples.length) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -762,7 +762,7 @@ async function vmApplyLookaheadLimiterWasmCooperative(samples, windowMin, releas
       out.set(wasmOutput.subarray(0, writeCount), outputStart);
     }
 
-    if (end < n) await yieldToBrowser();
+    if (end < n) await yieldToBrowserIfDue();
   }
 
   return out;
@@ -789,7 +789,7 @@ async function biquadBandpassCooperative(samples, sr, freqHz, q) {
     const y0 = nb0 * x0 + nb1 * x1 + nb2 * x2 - na1 * y1 - na2 * y2;
     out[i] = y0;
     x2 = x1; x1 = x0; y2 = y1; y1 = y0;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -817,7 +817,7 @@ async function biquadHighpassCooperative(samples, sr, freqHz, q) {
     const y0 = nb0 * x0 + nb1 * x1 + nb2 * x2 - na1 * y1 - na2 * y2;
     out[i] = y0;
     x2 = x1; x1 = x0; y2 = y1; y1 = y0;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
   return out;
 }
@@ -840,7 +840,7 @@ async function applySibilanceAwareExciterCooperative(samples, sr, opts) {
 
   for (let i = 0; i < samples.length; i++) {
     wet[i] = Math.tanh(hi[i] * k) / tanhK;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   const sibBand = await biquadBandpassCooperative(samples, sr, Math.sqrt(sibLo * sibHi), 1.2);
@@ -859,7 +859,7 @@ async function applySibilanceAwareExciterCooperative(samples, sr, opts) {
     const duck = Math.max(0, Math.min(1, (ratio - ratioStart) / ratioRange));
     const gain = 1 - duckAmount * duck;
     out[i] = samples[i] + wet[i] * mix * gain;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   return out;
@@ -917,7 +917,7 @@ async function applySibilanceAwareExciterStereoCooperative(left, right, sr, opts
     outL[i] = left[i] + wetL * wetGain;
     outR[i] = right[i] + wetR * wetGain;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   if (left.length > n) outL.set(left.subarray(n), n);
@@ -948,7 +948,7 @@ async function applyDynamicResonanceControlCooperative(samples, sr, freqHz, q, t
       reduction = maxCutLin * excess;
     }
     out[i] -= band[i] * reduction;
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   return out;
@@ -991,7 +991,7 @@ async function applyDynamicResonanceControlStereoCooperative(left, right, sr, fr
     outL[i] = left[i] - bandL[i] * reduction;
     outR[i] = right[i] - bandR[i] * reduction;
 
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   if (left.length > n) outL.set(left.subarray(n), n);
@@ -1158,7 +1158,7 @@ async function buildLimiterWindowMin(samples, ceiling, window, linkedSamples) {
     out[i] = dqValue[head];
 
     // D193: 長尺音源でもLookahead窓構築でUIを占有し続けない。
-    if ((i & 131071) === 0 && i > 0) await yieldToBrowser();
+    if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
   }
 
   return out;
@@ -1182,7 +1182,7 @@ async function smoothLimiterWindowMin(windowMin, lookahead) {
     sum += v;
     windowMin[k] = sum / (k + 1 < lookahead ? k + 1 : lookahead);
     if (++r === lookahead) r = 0;
-    if ((k & 131071) === 0 && k > 0) await yieldToBrowser();
+    if ((k & 131071) === 0 && k > 0) await yieldToBrowserIfDue();
   }
   return windowMin;
 }
@@ -1217,9 +1217,118 @@ async function applyLookaheadLimiter(samples, sr, ceilingDb, lookaheadMs, releas
     const outIdx = k + lookahead;
     if (outIdx < n) out[outIdx] = samples[k] * g;
 
-    if ((k & 131071) === 0 && k > 0) await yieldToBrowser();
+    if ((k & 131071) === 0 && k > 0) await yieldToBrowserIfDue();
   }
   return out;
+}
+
+// Gain steps recorded instead of applied (export of the kept song buffer).
+// applyBufferGainInPlaceCooperative stores Float32(x * gainLin) per sample,
+// in WASM and in JS alike, so applying the same steps in the same order to a
+// copied chunk gives exactly the samples an in-place gain would have left.
+function vmGainStepFromDb(gainDb) {
+  if (!Number.isFinite(gainDb) || Math.abs(gainDb) < 1e-12) return null;
+  return Math.pow(10, gainDb / 20);
+}
+
+function vmApplyGainStepsToArray(arr, start, end, gains) {
+  if (!gains || !gains.length) return arr;
+  for (let s = 0; s < gains.length; s++) {
+    const g = gains[s];
+    for (let i = start; i < end; i++) arr[i] *= g;
+  }
+  return arr;
+}
+
+// In-place variant of applyLookaheadLimiter for buffers the caller owns.
+// Same window minimum, smoothing and gain recursion (WASM kernel when
+// available, the same JS loop otherwise), so the output is bit-identical to
+// applyLookaheadLimiter(samples, ..., destination=new array), but no second
+// full-length output array is needed. The output is delayed by the lookahead,
+// so writing index k + lookahead would overwrite input that is still unread;
+// the next `lookahead` original samples are carried across each write.
+// Stereo: the linked window minimum is the same for both channels (max of |L|
+// and |R|), so it is computed once and passed to every channel.
+async function buildLinkedLimiterWindow(channels, sr, ceilingDb, lookaheadMs) {
+  const ceiling = Math.pow(10, ceilingDb / 20);
+  const lookahead = Math.max(1, Math.round(sr * lookaheadMs / 1000));
+  const linked = channels.length === 2 ? channels[1] : undefined;
+  const windowMin = await buildLimiterWindowMin(channels[0], ceiling, lookahead, linked);
+  await smoothLimiterWindowMin(windowMin, lookahead);
+  return { windowMin, lookahead };
+}
+
+async function vmApplyLookaheadLimiterInPlaceWasm(samples, windowMin, release, lookahead) {
+  const runtime = await vmEnsureWasmDspRuntime();
+  if (!runtime || typeof runtime.exports.vm_limiter_process !== 'function') return false;
+  const chunkSize = VM_WASM_DSP_CHUNK;
+  if (lookahead >= chunkSize) return false;
+
+  const n = samples.length;
+  const sampleBytes = chunkSize * 4;
+  const samplesPtr = runtime.heapBase;
+  const windowPtr = samplesPtr + sampleBytes;
+  const outputPtr = windowPtr + sampleBytes;
+  const statePtr = (outputPtr + sampleBytes + 15) & ~15;
+  vmEnsureWasmMemory(runtime, (statePtr - runtime.heapBase) + 32);
+  runtime.exports.vm_limiter_reset(statePtr);
+
+  const carry = new Float32Array(lookahead);
+  let carryLen = 0;
+  for (let start = 0; start < n; start += chunkSize) {
+    const end = Math.min(n, start + chunkSize);
+    const len = end - start;
+    const outputStart = start + lookahead;
+    const writeCount = Math.max(0, Math.min(len, n - outputStart));
+
+    const wasmSamples = new Float32Array(runtime.memory.buffer, samplesPtr, chunkSize);
+    const wasmWindow = new Float32Array(runtime.memory.buffer, windowPtr, chunkSize);
+    const wasmOutput = new Float32Array(runtime.memory.buffer, outputPtr, chunkSize);
+
+    wasmSamples.set(samples.subarray(start, end), 0);
+    if (carryLen > 0) wasmSamples.set(carry.subarray(0, Math.min(carryLen, len)), 0);
+    wasmWindow.set(windowMin.subarray(start, end), 0);
+
+    runtime.exports.vm_limiter_process(samplesPtr, windowPtr, outputPtr, len, writeCount, release, statePtr);
+
+    // Keep the originals that this write overwrites but the next chunk still reads.
+    const keepEnd = Math.min(n, end + lookahead);
+    carryLen = Math.max(0, keepEnd - end);
+    if (carryLen > 0) carry.set(samples.subarray(end, keepEnd), 0);
+    if (writeCount > 0) samples.set(wasmOutput.subarray(0, writeCount), outputStart);
+    if (start === 0) samples.fill(0, 0, Math.min(lookahead, n));
+
+    if (end < n) await yieldToBrowserIfDue();
+  }
+  return true;
+}
+
+async function applyLookaheadLimiterInPlace(samples, sr, windowMin, lookahead, releaseMs) {
+  const n = samples.length;
+  if (windowMin.length !== n) throw new Error('Limiter窓長が一致しません');
+  const release = Math.exp(-1 / (sr * releaseMs / 1000));
+  if (await vmApplyLookaheadLimiterInPlaceWasm(samples, windowMin, release, lookahead)) return samples;
+
+  // JS fallback: same recursion as applyLookaheadLimiter, with a ring of the
+  // original samples that the delayed writes overwrite.
+  const ring = new Float32Array(lookahead);
+  let g = 1;
+  for (let k = 0; k < n; k++) {
+    if (windowMin[k] < g) g = windowMin[k];
+    else g = release * g + (1 - release) * windowMin[k];
+
+    const slot = k % lookahead;
+    const x = k >= lookahead ? ring[slot] : samples[k];
+    const outIdx = k + lookahead;
+    if (outIdx < n) {
+      ring[slot] = samples[outIdx];
+      samples[outIdx] = x * g;
+    }
+
+    if ((k & 131071) === 0 && k > 0) await yieldToBrowserIfDue();
+  }
+  samples.fill(0, 0, Math.min(lookahead, n));
+  return samples;
 }
 
 // 解析(VM_ANALYSIS_STATS_WASM_BASE64〜analyzeRelative)は src/analysis/vocal-analysis.js へ移動。

@@ -301,7 +301,7 @@ async function buildHarmonyAnalysisProxyFromBuffer(mainSamples, harmonyBuffer, s
       main[j] = mainSamples[srcIndex];
       harmony[j] = b ? (a[srcIndex] + b[srcIndex]) / 2 : a[srcIndex];
     }
-    if (outEnd < outLen) await yieldToBrowser();
+    if (outEnd < outLen) await yieldToBrowserIfDue();
   }
 
   return { main, harmony, sr: actualSr, stride };
@@ -325,7 +325,7 @@ async function buildHarmonyAnalysisProxy(mainSamples, harmonySamples, sourceSr) 
       main[j] = mainSamples[srcIndex];
       harmony[j] = harmonySamples[srcIndex];
     }
-    if (outEnd < outLen) await yieldToBrowser();
+    if (outEnd < outLen) await yieldToBrowserIfDue();
   }
 
   return { main, harmony, sr: actualSr, stride };
@@ -348,7 +348,7 @@ async function analyzeHarmonySummary(samples, sr, onProgress) {
       sumSq += x * x;
     }
     if (onProgress) onProgress(0.42 * (end / Math.max(1, n)));
-    if (end < n) await yieldToBrowser();
+    if (end < n) await yieldToBrowserIfDue();
   }
   const rms = Math.sqrt(sumSq / Math.max(1, n));
 

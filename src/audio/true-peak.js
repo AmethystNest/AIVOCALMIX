@@ -56,7 +56,9 @@ function getFlatTruePeakCoeffs(oversample, halfWidth) {
   return flat;
 }
 
-async function estimateTruePeakWasmCooperative(samples, oversample, halfWidth, shouldCancel) {
+// gains: optional recorded gain steps (vmApplyGainStepsToArray) applied to
+// each copied chunk, so a shared buffer is measured as if gained, unchanged.
+async function estimateTruePeakWasmCooperative(samples, oversample, halfWidth, shouldCancel, gains) {
   const runtime = await vmEnsureTruePeakRuntime();
   if (!runtime) return null;
 
@@ -86,6 +88,7 @@ async function estimateTruePeakWasmCooperative(samples, oversample, halfWidth, s
 
     const wasmInput = new Float32Array(runtime.memory.buffer, inputPtr, maxInputLen);
     wasmInput.set(samples.subarray(srcStart, srcEnd), 0);
+    vmApplyGainStepsToArray(wasmInput, 0, inputLen, gains);
 
     const localPeak = runtime.exports.vm_true_peak_scan(
       inputPtr,
@@ -112,21 +115,23 @@ async function estimateTruePeakWasmCooperative(samples, oversample, halfWidth, s
       err.code = 'VM_EXPORT_CANCELLED';
       throw err;
     }
-    if (chunkEnd < samples.length) await yieldToBrowser();
+    if (chunkEnd < samples.length) await yieldToBrowserIfDue();
   }
 
   return maxPeak;
 }
 
-async function estimateTruePeakCooperative(samples, oversample = 4, halfWidth = 8, shouldCancel) {
+async function estimateTruePeakCooperative(samples, oversample = 4, halfWidth = 8, shouldCancel, gains) {
   try {
-    const wasmPeak = await estimateTruePeakWasmCooperative(samples, oversample, halfWidth, shouldCancel);
+    const wasmPeak = await estimateTruePeakWasmCooperative(samples, oversample, halfWidth, shouldCancel, gains);
     if (wasmPeak != null) return wasmPeak;
   } catch (e) {
     if (e && (e.code === 'VM_EXPORT_CANCELLED' || e.code === 'VM_INVALID_AUDIO_SAMPLE')) throw e;
     console.warn('[truepeak-wasm/fallback-js]', e);
   }
 
+  // JS fallback reads samples many times, so it works on a gained copy.
+  if (gains && gains.length) samples = vmApplyGainStepsToArray(samples.slice(), 0, samples.length, gains);
   const phaseCoeffs = getTruePeakPhaseCoeffs(oversample, halfWidth);
   let maxPeak = 0;
   // D413: JS fallbackもiPhoneだけyield間隔を短くする。補間式/精度は変更しない。
@@ -170,17 +175,17 @@ async function estimateTruePeakCooperative(samples, oversample = 4, halfWidth = 
       throw err;
     }
 
-    if (chunkEnd < samples.length) await yieldToBrowser();
+    if (chunkEnd < samples.length) await yieldToBrowserIfDue();
   }
 
   return maxPeak;
 }
 
-async function measureTruePeakBuffer(buffer, shouldCancel) {
+async function measureTruePeakBuffer(buffer, shouldCancel, gains) {
   let maxTruePeak = 0;
   for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
     const channelPeak = await estimateTruePeakCooperative(
-      buffer.getChannelData(ch), 8, 16, shouldCancel
+      buffer.getChannelData(ch), 8, 16, shouldCancel, gains
     );
     if (channelPeak > maxTruePeak) maxTruePeak = channelPeak;
 
@@ -194,6 +199,83 @@ async function measureTruePeakBuffer(buffer, shouldCancel) {
   return maxTruePeak;
 }
 
+
+// True peak of a signal that arrives in order, block by block (straight out
+// of the resampler during export), without holding the whole signal. Each
+// position is scanned once with the same neighbours, coefficients and global
+// bounds as estimateTruePeakWasmCooperative, so the maximum is the same.
+// Returns null when the WASM scanner is unavailable.
+async function vmCreateTruePeakStreamScanner(totalLength, oversample, halfWidth, shouldCancel) {
+  const runtime = await vmEnsureTruePeakRuntime();
+  if (!runtime) return null;
+
+  const phases = Math.max(0, oversample - 1);
+  const taps = halfWidth * 2;
+  const flat = getFlatTruePeakCoeffs(oversample, halfWidth);
+  const chunkSize = (typeof VM_PLATFORM !== 'undefined' && VM_PLATFORM && VM_PLATFORM.isiOS) ? 16384 : 32768;
+  const overlap = halfWidth + 2;
+  const maxInputLen = chunkSize + overlap * 2 + 8;
+  const coeffPtr = runtime.heapBase;
+  const inputPtr = (coeffPtr + flat.byteLength + 15) & ~15;
+  vmEnsureTruePeakMemory(runtime, (inputPtr - runtime.heapBase) + maxInputLen * 4 + 64);
+
+  let win = new Float32Array(0);
+  let winStart = 0;
+  let received = 0;
+  let scanPos = 0;
+  let maxPeak = 0;
+
+  async function scanRange(from, to) {
+    for (let chunkStart = from; chunkStart < to; chunkStart += chunkSize) {
+      const chunkEnd = Math.min(to, chunkStart + chunkSize);
+      const srcStart = Math.max(0, chunkStart - overlap);
+      const srcEnd = Math.min(totalLength, chunkEnd + overlap);
+      // Other true peak work may run while this scanner waits for the next
+      // block, so the coefficients are written again before every scan.
+      new Float64Array(runtime.memory.buffer, coeffPtr, flat.length).set(flat);
+      const wasmInput = new Float32Array(runtime.memory.buffer, inputPtr, maxInputLen);
+      wasmInput.set(win.subarray(srcStart - winStart, srcEnd - winStart), 0);
+      const localPeak = runtime.exports.vm_true_peak_scan(
+        inputPtr, srcEnd - srcStart, coeffPtr, phases, taps, halfWidth,
+        chunkStart - srcStart, chunkEnd - srcStart, srcStart, totalLength
+      );
+      if (!Number.isFinite(localPeak)) {
+        const err = new Error('True Peak計算中に不正なサンプル値(NaN/Infinity)を検出しました');
+        err.code = 'VM_INVALID_AUDIO_SAMPLE';
+        throw err;
+      }
+      if (localPeak > maxPeak) maxPeak = localPeak;
+      if (typeof shouldCancel === 'function' && shouldCancel()) {
+        const err = new Error('export cancelled');
+        err.code = 'VM_EXPORT_CANCELLED';
+        throw err;
+      }
+    }
+  }
+
+  return {
+    async push(block) {
+      if (received + block.length > totalLength) throw new Error('True Peak入力長が一致しません');
+      const joined = new Float32Array(win.length + block.length);
+      joined.set(win, 0);
+      joined.set(block, win.length);
+      win = joined;
+      received += block.length;
+      const scanTo = received >= totalLength ? totalLength : received - overlap;
+      if (scanTo > scanPos) {
+        await scanRange(scanPos, scanTo);
+        scanPos = scanTo;
+      }
+      const keepFrom = Math.max(winStart, scanPos - overlap);
+      win = win.slice(keepFrom - winStart);
+      winStart = keepFrom;
+    },
+    finish() {
+      if (scanPos !== totalLength) throw new Error('True Peak入力が途中で終わりました');
+      return maxPeak;
+    }
+  };
+}
 
 async function vmApplyGainArrayInPlaceWasmCooperative(data, gainLin, shouldCancel) {
   const runtime = await vmEnsureWasmDspRuntime();
@@ -217,7 +299,7 @@ async function vmApplyGainArrayInPlaceWasmCooperative(data, gainLin, shouldCance
       err.code = 'VM_EXPORT_CANCELLED';
       throw err;
     }
-    if (end < data.length) await yieldToBrowser();
+    if (end < data.length) await yieldToBrowserIfDue();
   }
   return true;
 }
@@ -244,7 +326,7 @@ async function applyBufferGainInPlaceCooperative(buffer, gainDb, shouldCancel) {
         err.code = 'VM_EXPORT_CANCELLED';
         throw err;
       }
-      if (end < data.length) await yieldToBrowser();
+      if (end < data.length) await yieldToBrowserIfDue();
     }
   }
   return buffer;

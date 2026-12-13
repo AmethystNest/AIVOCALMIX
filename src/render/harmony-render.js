@@ -24,10 +24,44 @@ async function renderHarmonyMonoChain(samples, sr, chain) {
   return await renderHarmonyMonoChainSegment(boosted, sr, after);
 }
 
+// When the part has a reverb, the reverb is calculated by the app
+// (src/dsp/app-convolver.js), as in the Mix render: the steps before it are
+// rendered, the reverb is applied, and the remaining steps are rendered from
+// there, all at the length the single graph had. VM_BROWSER_REVERB = true
+// keeps the single graph with ConvolverNode.
 async function renderHarmonyMonoChainSegment(samples, sr, chain) {
-  const offlineCtx = new OfflineAudioContext(1, samples.length + sr, sr);
-  const srcBuffer = offlineCtx.createBuffer(1, samples.length, sr);
-  srcBuffer.copyToChannel(samples, 0);
+  const totalFrames = samples.length + sr;
+  const at = chain.findIndex((s) => s && s.name === 'reverb');
+  const copyIn = (buf) => buf.copyToChannel(samples, 0);
+  if (at === -1 || globalThis.VM_BROWSER_REVERB === true || typeof vmAppConvolveStereoBlocks !== 'function') {
+    return renderHarmonyMonoGraph(sr, chain, samples.length, totalFrames, copyIn);
+  }
+  const held = { before: await renderHarmonyMonoGraph(sr, chain.slice(0, at), samples.length, totalFrames, copyIn) };
+  const p = chain[at].params;
+  const impulse = await vmHarmonyReverbImpulse(sr, p);
+  const dryGain = 1 - p.mix;
+  return renderHarmonyMonoGraph(sr, chain.slice(at + 1), totalFrames, totalFrames, async (buf) => {
+    const x = held.before.getChannelData(0);
+    const out = buf.getChannelData(0);
+    await vmAppConvolveStereoBlocks(x, x, [impulse], 0, (q, base, wet, _wetR, count) => {
+      for (let i = 0; i < count; i++) out[base + i] = Math.fround(x[base + i] * dryGain) + wet[i];
+    });
+    held.before = null;
+  });
+}
+
+// The Harmony reverb's impulse for the app convolver (wet level included).
+async function vmHarmonyReverbImpulse(sr, p) {
+  const irCtx = new OfflineAudioContext(1, 128, sr);
+  const ir = await buildReverbImpulse(irCtx, Math.max(p.decay, 0.2), p.predelayMs, 1, p.character, 'harmony');
+  const irData = ir.getChannelData(0);
+  return vmPrepareAppImpulse([irData], sr, VM_APP_CONVOLVER_BLOCK, vmConvolverNormalizationScale([irData], sr) * p.mix);
+}
+
+async function renderHarmonyMonoGraph(sr, chain, sourceFrames, totalFrames, fillSource) {
+  const offlineCtx = new OfflineAudioContext(1, totalFrames, sr);
+  const srcBuffer = offlineCtx.createBuffer(1, sourceFrames, sr);
+  await fillSource(srcBuffer);
   const src = offlineCtx.createBufferSource();
   src.buffer = srcBuffer;
   let node = src;
@@ -57,7 +91,7 @@ async function renderHarmonyMonoChainSegment(samples, sr, chain) {
       node = stage2;
     } else if (step.name === 'reverb') {
       const conv = offlineCtx.createConvolver();
-      conv.buffer = await buildReverbImpulse(offlineCtx, Math.max(step.params.decay, 0.2), step.params.predelayMs, 1, step.params.character);
+      conv.buffer = await buildReverbImpulse(offlineCtx, Math.max(step.params.decay, 0.2), step.params.predelayMs, 1, step.params.character, 'harmony');
       const wet = offlineCtx.createGain(); wet.gain.value = step.params.mix;
       const dry = offlineCtx.createGain(); dry.gain.value = 1 - step.params.mix;
       const merge = offlineCtx.createGain();
@@ -82,9 +116,34 @@ async function renderHarmonyMonoChainSegment(samples, sr, chain) {
 // 異なるHaas遅延で対称に位相分散させる設計に変更した。両チャンネルとも
 // dry+wetを織り交ぜることで、左右どちらからも包まれるような質感になる。
 async function renderHarmonyStereoWiden(monoSamples, sr, width, doublerBehind, inputGainLin = 1) {
-  const offlineCtx = new OfflineAudioContext(2, monoSamples.length + Math.floor(sr * 0.08), sr);
-  const srcBuffer = offlineCtx.createBuffer(1, monoSamples.length, sr);
-  srcBuffer.copyToChannel(monoSamples, 0);
+  // Processed Harmony from the split render sits in a mono AudioBuffer, which
+  // the graph can play as is (Preview's volume changes widen it again).
+  const kept = typeof VM_SPLIT_HARMONY_SOURCES !== 'undefined' && VM_SPLIT_HARMONY_SOURCES
+    ? VM_SPLIT_HARMONY_SOURCES.get(monoSamples) : null;
+  const rendered = await renderHarmonyWidenGraph(
+    sr, width, doublerBehind, inputGainLin,
+    monoSamples.length, monoSamples.length + Math.floor(sr * 0.08),
+    kept || ((buf) => buf.copyToChannel(monoSamples, 0))
+  );
+  const safeRendered = await applySafetyLimiterIfNeeded(rendered, -0.1);
+  if (VM_RENDER_DEBUG) console.log('[renderHarmonyStereoWiden] harmony単体:', measureLevels(safeRendered));
+  return safeRendered;
+}
+
+// The widening graph alone (the split Harmony render uses it without the copies).
+async function renderHarmonyWidenGraph(sr, width, doublerBehind, inputGainLin, sourceFrames, totalFrames, fillSource) {
+  const offlineCtx = new OfflineAudioContext(2, totalFrames, sr);
+  // fillSource may be a mono AudioBuffer of exactly sourceFrames at `sr`
+  // (the split Harmony render keeps its processed Harmony in one): it is then
+  // played as is, the same samples without a full-length copy.
+  let srcBuffer;
+  if (fillSource && typeof fillSource.getChannelData === 'function' && fillSource.numberOfChannels === 1 &&
+      fillSource.length === sourceFrames && fillSource.sampleRate === sr) {
+    srcBuffer = fillSource;
+  } else {
+    srcBuffer = offlineCtx.createBuffer(1, sourceFrames, sr);
+    await fillSource(srcBuffer);
+  }
   const src = offlineCtx.createBufferSource(); src.buffer = srcBuffer;
 
   // D281: Harmony trimを全長Float32Arrayへ焼き込まず、定数GainNodeで適用。
@@ -148,10 +207,7 @@ async function renderHarmonyStereoWiden(monoSamples, sr, width, doublerBehind, i
   merger.connect(limiter); limiter.connect(offlineCtx.destination);
 
   src.start();
-  const rendered = await offlineCtx.startRendering();
-  const safeRendered = await applySafetyLimiterIfNeeded(rendered, -0.1);
-  if (VM_RENDER_DEBUG) console.log('[renderHarmonyStereoWiden] harmony単体:', measureLevels(safeRendered));
-  return safeRendered;
+  return await offlineCtx.startRendering();
 }
 
 // 2つのAudioBufferを(モノ/ステレオ混在OK)実際に加算合成する。
@@ -169,6 +225,16 @@ async function mixTwoBuffers(bufferA, bufferB, sr) {
   const len = Math.max(bufferA.length, bufferB.length);
   const offlineCtx = new OfflineAudioContext(2, len, sr);
   function connectSource(buf) {
+    // A same-rate stereo AudioBuffer is played as is: copying it would add a
+    // full-song copy per input (the main cause of export running out of
+    // memory on iPhone). The copy only remains for mono or other-rate inputs.
+    // resampleIfNeeded already passes buffers to an OfflineAudioContext the
+    // same way, and the samples read are identical either way.
+    if (buf.numberOfChannels === 2 && buf.sampleRate === sr) {
+      const direct = offlineCtx.createBufferSource();
+      direct.buffer = buf; direct.connect(safety); direct.start();
+      return;
+    }
     const stereoBuf = offlineCtx.createBuffer(2, buf.length, sr);
     if (buf.numberOfChannels === 1) {
       stereoBuf.copyToChannel(buf.getChannelData(0), 0);

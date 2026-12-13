@@ -109,7 +109,7 @@ async function encodeWavAsync(samplesByChannel, sr, bitDepth, onProgress, should
     }
 
     if (end < numFrames) {
-      if (typeof yieldToBrowser === 'function') await yieldToBrowser();
+      if (typeof yieldToBrowser === 'function') await yieldToBrowserIfDue();
       else await new Promise(resolve => setTimeout(resolve, 0));
 
       if (typeof shouldCancel === 'function' && shouldCancel()) {
@@ -183,6 +183,88 @@ function buildWavHeader(numChannels, sr, bitDepth, numFrames) {
   return header;
 }
 
+// PCM bytes for frames [start, end) of the given channel arrays, interleaved,
+// with TPDF dither drawn in frame/channel order. Shared by the whole-buffer
+// and the streaming encoder so both produce the same bytes.
+function vmEncodeWavPcmChunk(samplesByChannel, start, end, bitDepth, dither) {
+  const numChannels = samplesByChannel.length;
+  const bytesPerSample = bitDepth === 24 ? 3 : 2;
+  const chunk = new ArrayBuffer((end - start) * numChannels * bytesPerSample);
+  const view = new DataView(chunk);
+  let offset = 0;
+
+  for (let i = start; i < end; i++) {
+    for (let ch = 0; ch < numChannels; ch++) {
+      const s = Math.max(-1, Math.min(1, samplesByChannel[ch][i]));
+
+      if (bitDepth === 24) {
+        const scale = s < 0 ? 8388608 : 8388607;
+        let v = Math.round(s * scale + dither());
+        v = Math.max(-8388608, Math.min(8388607, v));
+        view.setUint8(offset, v & 0xff);
+        view.setUint8(offset + 1, (v >> 8) & 0xff);
+        view.setUint8(offset + 2, (v >> 16) & 0xff);
+        offset += 3;
+      } else {
+        const scale = s < 0 ? 32768 : 32767;
+        let v = Math.round(s * scale + dither());
+        v = Math.max(-32768, Math.min(32767, v));
+        view.setInt16(offset, v, true);
+        offset += 2;
+      }
+    }
+  }
+  return chunk;
+}
+
+function vmCheckWavSamples(samples, start, end, ch) {
+  for (let i = start; i < end; i++) {
+    const sample = samples[i];
+    if (!Number.isFinite(sample)) throw new Error(`WAV出力: 不正な音声値 (ch${ch + 1}, frame${i})`);
+    if (Math.abs(sample) > 1) throw new Error(`WAV出力: クリッピングの危険 (ch${ch + 1}, frame${i})`);
+  }
+}
+
+// Streaming variant for long exports on phones: frames are produced block by
+// block by readBlock(start, end, channelArrays), checked, then encoded, so no
+// full-length float copy of the export is needed. The checks and the encoding
+// are the same as encodeWavBlobAsync; only an invalid sample is reported once
+// its block is reached instead of before encoding starts.
+async function encodeWavBlobFromBlocksAsync(numChannels, numFrames, sr, bitDepth, blockFrames, readBlock, onProgress, shouldCancel) {
+  bitDepth = bitDepth || 16;
+  if (!(numChannels >= 1)) throw new Error('WAV出力: 音声チャンネルがありません');
+  if (bitDepth !== 16 && bitDepth !== 24) throw new Error('WAV出力: 非対応のビット深度');
+  if (!Number.isInteger(sr) || sr < 8000 || sr > 384000) throw new Error('WAV出力: 不正なサンプルレート');
+  if (!numFrames) throw new Error('WAV出力: 音声データが空です');
+  const blockAlign = numChannels * (bitDepth === 24 ? 3 : 2);
+  if (!Number.isSafeInteger(numFrames * blockAlign) || numFrames * blockAlign > 0xffffffff - 36) {
+    throw new Error('WAV出力: RIFF WAVの最大サイズを超えています');
+  }
+  const parts = [buildWavHeader(numChannels, sr, bitDepth, numFrames)];
+  const dither = createFastTpdfDitherGenerator();
+  const block = [];
+  for (let ch = 0; ch < numChannels; ch++) block.push(new Float32Array(blockFrames));
+
+  for (let start = 0; start < numFrames; start += blockFrames) {
+    if (typeof shouldCancel === 'function' && shouldCancel()) {
+      const err = new Error('export cancelled');
+      err.code = 'VM_EXPORT_CANCELLED';
+      throw err;
+    }
+    const end = Math.min(numFrames, start + blockFrames);
+    const frames = end - start;
+    await readBlock(start, end, block);
+    for (let ch = 0; ch < numChannels; ch++) vmCheckWavSamples(block[ch], 0, frames, ch);
+    for (let off = 0; off < frames; off += 32768) {
+      parts.push(vmEncodeWavPcmChunk(block, off, Math.min(frames, off + 32768), bitDepth, dither));
+    }
+    if (typeof onProgress === 'function') onProgress(end / numFrames);
+    if (end < numFrames) await yieldToBrowserIfDue();
+  }
+
+  return new Blob(parts, { type: 'audio/wav' });
+}
+
 async function encodeWavBlobAsync(samplesByChannel, sr, bitDepth, onProgress, shouldCancel) {
   // D289: 全WAV分の巨大な連続ArrayBufferを先に確保せず、
   // PCMを小さなchunkへ順次encodeしてBlob partsへ渡す。
@@ -222,7 +304,7 @@ async function encodeWavBlobAsync(samplesByChannel, sr, bitDepth, onProgress, sh
         if (!Number.isFinite(sample)) throw new Error(`WAV出力: 不正な音声値 (ch${ch + 1}, frame${i})`);
         if (Math.abs(sample) > 1) throw new Error(`WAV出力: クリッピングの危険 (ch${ch + 1}, frame${i})`);
       }
-      if (end < numFrames) await yieldToBrowser();
+      if (end < numFrames) await yieldToBrowserIfDue();
     }
   }
 
@@ -234,36 +316,9 @@ async function encodeWavBlobAsync(samplesByChannel, sr, bitDepth, onProgress, sh
     }
 
     const end = Math.min(numFrames, start + chunkFrames);
-    const frames = end - start;
-    const chunk = new ArrayBuffer(frames * blockAlign);
-    const view = new DataView(chunk);
-    let offset = 0;
-
-    for (let i = start; i < end; i++) {
-      for (let ch = 0; ch < numChannels; ch++) {
-        const s = Math.max(-1, Math.min(1, samplesByChannel[ch][i]));
-
-        if (bitDepth === 24) {
-          const scale = s < 0 ? 8388608 : 8388607;
-          let v = Math.round(s * scale + dither());
-          v = Math.max(-8388608, Math.min(8388607, v));
-          view.setUint8(offset, v & 0xff);
-          view.setUint8(offset + 1, (v >> 8) & 0xff);
-          view.setUint8(offset + 2, (v >> 16) & 0xff);
-          offset += 3;
-        } else {
-          const scale = s < 0 ? 32768 : 32767;
-          let v = Math.round(s * scale + dither());
-          v = Math.max(-32768, Math.min(32767, v));
-          view.setInt16(offset, v, true);
-          offset += 2;
-        }
-      }
-    }
-
-    parts.push(chunk);
+    parts.push(vmEncodeWavPcmChunk(samplesByChannel, start, end, bitDepth, dither));
     if (typeof onProgress === 'function') onProgress(end / numFrames);
-    if (end < numFrames) await yieldToBrowser();
+    if (end < numFrames) await yieldToBrowserIfDue();
   }
 
   return new Blob(parts, { type: 'audio/wav' });

@@ -205,35 +205,38 @@ function vmRef2FirSpectrum(fir, n) {
   return { re, im };
 }
 
-// Applies the correction at `amount` (0-1). Returns a new AudioBuffer of the
-// same length, aligned with the source (the FIR delay is removed); the caller
-// runs the final limiter as for v1.
-async function applyReferenceMatchV2(source, match, amount) {
-  const sr = source.sampleRate, len = source.length, channels = source.numberOfChannels;
+// The correction as a stream: input frames go in with push(), corrected
+// frames come out in order (the FIR delay is already removed), and finish()
+// returns the rest. The block grid, the arithmetic and the order of every sum
+// are those of the one-go correction below, which runs through this stream,
+// so a song corrected a few seconds at a time gives the same samples.
+function vmCreateReferenceMatchV2Stream(match, amount, sr, channels, len) {
   const scale = c => Float64Array.from(c, v => v * amount);
   const midFir = buildReferenceMatchFirV2(match.gridHz, scale(match.midDb), sr);
   const sideFir = buildReferenceMatchFirV2(match.gridHz, scale(match.sideDb), sr);
   const taps = midFir.length, delay = (taps - 1) / 2;
   const n = nextPow2(VM_REF2_BLOCK + taps - 1);
   const hm = vmRef2FirSpectrum(midFir, n), hs = vmRef2FirSpectrum(sideFir, n);
-
-  const left = source.getChannelData(0);
-  const right = channels > 1 ? source.getChannelData(1) : null;
-  const out = audioCtx.createBuffer(channels, len, sr);
-  const outL = out.getChannelData(0), outR = channels > 1 ? out.getChannelData(1) : null;
+  const stereo = channels > 1;
+  // Input frames of the current block (stored as they arrive, float32).
+  const inL = new Float32Array(VM_REF2_BLOCK);
+  const inR = stereo ? new Float32Array(VM_REF2_BLOCK) : null;
+  let inCount = 0;
+  let start = 0; // convolution time of the current block
+  let fed = 0;   // input frames received
   // Overlap-add tails for Mid (re) and Side (im), indexed in convolution time.
   const tailM = new Float64Array(n), tailS = new Float64Array(n);
   const re = new Float64Array(n), im = new Float64Array(n);
   const zr = new Float64Array(n), zi = new Float64Array(n);
 
-  let blocks = 0;
-  for (let start = 0; start < len + delay; start += VM_REF2_BLOCK) {
+  // Runs the block at `start`; writes its output frames (song time
+  // start - delay ... start + BLOCK - delay, inside the song) into sink.
+  function runBlock(sink) {
     re.fill(0); im.fill(0);
-    const end = Math.min(len, start + VM_REF2_BLOCK);
-    for (let i = start; i < end; i++) {
-      const l = left[i], r = right ? right[i] : l;
-      re[i - start] = (l + r) * 0.5;
-      im[i - start] = (l - r) * 0.5;
+    for (let i = 0; i < inCount; i++) {
+      const l = inL[i], r = inR ? inR[i] : l;
+      re[i] = (l + r) * 0.5;
+      im[i] = (l - r) * 0.5;
     }
     fft(re, im);
     for (let k = 0; k < n; k++) {
@@ -254,16 +257,94 @@ async function applyReferenceMatchV2(source, match, amount) {
       const m = zr[i] / n + tailM[i], sd = -zi[i] / n + tailS[i];
       if (i < VM_REF2_BLOCK) {
         const o = t - delay;
-        if (o >= 0 && o < len) {
-          if (outR) { outL[o] = m + sd; outR[o] = m - sd; } else outL[o] = m;
-        }
+        if (o >= 0 && o < len) sink(o, m, sd);
       } else {
         tailM[i - VM_REF2_BLOCK] = m; tailS[i - VM_REF2_BLOCK] = sd;
       }
     }
     // Shift: the part beyond one block becomes the next block's tail.
     tailM.fill(0, n - VM_REF2_BLOCK); tailS.fill(0, n - VM_REF2_BLOCK);
-    if (++blocks % 16 === 0) await yieldToBrowser();
+    start += VM_REF2_BLOCK;
+    inCount = 0;
   }
+
+  // Output frames go into arrays that grow by one block at a time.
+  function collector() {
+    const outL = [], outR = [];
+    let first = -1, count = 0;
+    let curL = null, curR = null, curStart = 0;
+    return {
+      sink(o, m, sd) {
+        if (first < 0) first = o;
+        const idx = o - first;
+        if (!curL || idx >= curStart + VM_REF2_BLOCK) {
+          curStart = idx;
+          curL = new Float32Array(VM_REF2_BLOCK); outL.push(curL);
+          if (stereo) { curR = new Float32Array(VM_REF2_BLOCK); outR.push(curR); }
+        }
+        if (stereo) { curL[idx - curStart] = m + sd; curR[idx - curStart] = m - sd; } else curL[idx - curStart] = m;
+        count = idx + 1;
+      },
+      result() {
+        const join = (parts) => {
+          const out = new Float32Array(count);
+          let w = 0;
+          for (const p of parts) { const take = Math.min(p.length, count - w); out.set(p.subarray(0, take), w); w += take; }
+          return out;
+        };
+        return { data: stereo ? [join(outL), join(outR)] : [join(outL)], length: count, start: first };
+      }
+    };
+  }
+
+  return {
+    delay,
+    // Feeds `count` frames (chans[ch][offset ...]); returns the frames now complete.
+    push(chans, count, offset = 0, sinkOverride) {
+      const c = sinkOverride ? null : collector();
+      const sink = sinkOverride || c.sink;
+      const L = chans[0], R = stereo ? chans[1] : null;
+      let i = 0;
+      while (i < count) {
+        const take = Math.min(count - i, VM_REF2_BLOCK - inCount);
+        inL.set(L.subarray(offset + i, offset + i + take), inCount);
+        if (R) inR.set(R.subarray(offset + i, offset + i + take), inCount);
+        inCount += take; i += take; fed += take;
+        if (inCount === VM_REF2_BLOCK) runBlock(sink);
+      }
+      return c ? c.result() : null;
+    },
+    // The remaining frames after the last input frame.
+    finish(sinkOverride) {
+      const c = sinkOverride ? null : collector();
+      const sink = sinkOverride || c.sink;
+      // The one-go loop runs blocks while start < len + delay; frames past
+      // the song end are zeros.
+      while (start < len + delay) runBlock(sink);
+      return c ? c.result() : null;
+    },
+    get fed() { return fed; }
+  };
+}
+
+// Applies the correction at `amount` (0-1). Returns a new AudioBuffer of the
+// same length, aligned with the source (the FIR delay is removed); the caller
+// runs the final limiter as for v1.
+async function applyReferenceMatchV2(source, match, amount) {
+  const sr = source.sampleRate, len = source.length, channels = source.numberOfChannels;
+  const stream = vmCreateReferenceMatchV2Stream(match, amount, sr, channels, len);
+  const out = audioCtx.createBuffer(channels, len, sr);
+  const outL = out.getChannelData(0), outR = channels > 1 ? out.getChannelData(1) : null;
+  const sink = outR
+    ? (o, m, sd) => { outL[o] = m + sd; outR[o] = m - sd; }
+    : (o, m) => { outL[o] = m; };
+  const chans = [source.getChannelData(0)];
+  if (outR) chans.push(source.getChannelData(1));
+  const step = 16 * VM_REF2_BLOCK;
+  for (let a = 0; a < len; a += step) {
+    stream.push(chans, Math.min(step, len - a), a, sink);
+    await yieldToBrowserIfDue();
+  }
+  stream.finish(sink);
   return out;
 }

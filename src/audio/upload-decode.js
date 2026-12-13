@@ -111,7 +111,14 @@ async function vmValidatePcmWavResourceBudget(file, kind, targetSampleRate) {
   }
   if (projected > VM_RESOURCE_POLICY.maxDecodedInputBytes) {
     const format = typeof formatBytes === 'function' ? formatBytes : (bytes) => `${Math.ceil(bytes / (1024 * 1024))}MB`;
-    throw new Error(`WAVを展開した音声メモリが安全上限を超える見込みです (推定${format(projected)} / 上限${format(VM_RESOURCE_POLICY.maxDecodedInputBytes)})。音源を短くするか、不要なステムを外してください`);
+    let others = 0;
+    for (const [key, bytes] of Object.entries(state.inputBufferBytes || {})) {
+      if (key !== kind && bytes > 0) others++;
+    }
+    const hint = typeof vmDecodedLengthHint === 'function'
+      ? vmDecodedLengthHint(estimate.decodedBytes / estimate.duration, others)
+      : '';
+    throw new Error(`WAVを展開した音声メモリが安全上限を超える見込みです (推定${format(projected)} / 上限${format(VM_RESOURCE_POLICY.maxDecodedInputBytes)})。${hint}音源を短くするか、不要なステムを外してください`);
   }
   return estimate;
 }

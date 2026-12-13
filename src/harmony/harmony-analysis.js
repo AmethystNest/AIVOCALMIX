@@ -453,7 +453,7 @@ async function applyPhraseTimingCorrection(samples, phraseTiming, sr) {
   for(let st=0;st<samples.length;st+=copyChunk){
     const en=Math.min(samples.length,st+copyChunk);
     out.set(samples.subarray(st,en),st);
-    if(en<samples.length) await yieldToBrowser();
+    if(en<samples.length) await yieldToBrowserIfDue();
   }
   const fade=Math.max(16,Math.round(sr*0.008));
   for(const ph of phraseTiming.phrases){
@@ -467,7 +467,7 @@ async function applyPhraseTimingCorrection(samples, phraseTiming, sr) {
     for(let i=0;i<len;i++){
       let g=1; if(i<fade)g=i/fade; else if(i>len-fade)g=(len-i)/fade;
       out[dst0+i]=samples[src0+i]*Math.max(0,Math.min(1,g));
-      if(i>0 && i%131072===0) await yieldToBrowser();
+      if(i>0 && i%131072===0) await yieldToBrowserIfDue();
     }
     await yieldToBrowser();
   }

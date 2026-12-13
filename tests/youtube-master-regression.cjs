@@ -9,7 +9,7 @@ assert.ok(start > 0 && end > start);
 assert.match(moduleSource.slice(start, end), /True Peak -1\.5dBTPへ調整中/);
 const gains = [];
 const context = {
-  yieldToBrowser: async () => {},
+  yieldToBrowser: async () => {}, yieldToBrowserIfDue: async () => {},
   dbfs: value => 20 * Math.log10(Math.max(value, 1e-12)),
   computeIntegratedLufsCooperative: async channels => ({ lufs: -20 + 20 * Math.log10(channels[0][0] / context.originalPeak) }),
   measureTruePeakBuffer: async buffer => Math.max(...buffer.getChannelData(0).map(Math.abs)),

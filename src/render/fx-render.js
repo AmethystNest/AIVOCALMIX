@@ -198,54 +198,116 @@ function throwIfFxCancelled(shouldCancel) {
   }
 }
 
-async function renderFx(sourceBuffer, sr, shouldCancel) {
+// Memory the FX render allocates (the source is already in memory, as for the
+// Mix and Harmony renders): the rendered stereo result with its 2 s tail,
+// plus the stereo dry copy a drive region needs, or the old copies (stereo dry
+// and mono feed) when the source is at another sample rate. Engine node
+// buffers are small and fixed and fall under the margin.
+function estimateFxRenderPeakMemory(sourceBuffer, sr, opts) {
+  opts = opts || {};
+  const frames = sourceBuffer ? sourceBuffer.length : 0;
+  const extraChannels = opts.direct === false ? 3 : (opts.hasDriveRegion ? 2 : 0);
+  const outputBytes = 2 * (frames + 2 * sr) * 4;
+  const peakBytes = Math.ceil((outputBytes + extraChannels * frames * 4) * 1.15);
+  // Longest song that fits a limit with these settings, in seconds.
+  const maxSeconds = (limit) => Math.max(0, (limit / 1.15 - 2 * 2 * sr * 4) / ((2 + extraChannels) * 4 * sr));
+  return { peakBytes, frames, extraChannels, maxSeconds };
+}
+
+function validateFxRenderMemory(sourceBuffer, sr, opts, limitOverride) {
+  const estimate = estimateFxRenderPeakMemory(sourceBuffer, sr, opts);
+  const limit = limitOverride || getWavExportMemoryLimit();
+  if (estimate.peakBytes > limit) {
+    const minutes = Math.floor(estimate.maxSeconds(limit) / 6) / 10;
+    const driveHint = opts && opts.hasDriveRegion ? '区間ごとのDriveを外すと、より長い曲でも使えます。' : '';
+    const err = new Error(
+      `FX処理の一時メモリが安全上限を超える見込みです ` +
+      `(推定${formatBytes(estimate.peakBytes)} / 上限${formatBytes(limit)})。` +
+      `この設定では約${minutes}分までの曲に使えます。${driveHint}`
+    );
+    err.code = 'VM_FX_RENDER_MEMORY_LIMIT';
+    err.estimate = estimate;
+    err.limit = limit;
+    throw err;
+  }
+  return estimate;
+}
+
+async function renderFx(sourceBuffer, sr, shouldCancel, reverbLabel) {
   throwIfFxCancelled(shouldCancel);
+  const regions = state.fxRegions || [];
+  const hasDriveRegion = regions.some((r) => r.driveAmount != null);
+  // The source buffer is played as it is when its sample rate matches: no
+  // full-length copies for the dry path or the mono FX feed. The FX feed is
+  // the stereo source summed to mono by the graph (0.5 * (L + R), the
+  // speakers down-mix), the same values as the old JS loop. A drive region
+  // still needs its processed dry copy, and a source at another rate keeps
+  // the old copies, which take its samples as they are.
+  const direct = sourceBuffer.sampleRate === sr;
+  validateFxRenderMemory(sourceBuffer, sr, { hasDriveRegion, direct });
   const extra = sr * 2;
   const offlineCtx = new OfflineAudioContext(2, sourceBuffer.length + extra, sr);
   const isStereoIn = sourceBuffer.numberOfChannels > 1;
-  const regions = state.fxRegions || [];
   const durationSec = sourceBuffer.length / sr;
 
   const driveOn = document.getElementById('fxDriveOn').checked;
   const driveAmount = parseFloat(document.getElementById('fxDriveAmount').value);
   const driveCharacter = document.getElementById('fxDriveCharacter').value;
-  const hasDriveRegion = regions.some((r) => r.driveAmount != null);
   const baseDrive = driveOn ? driveAmount : 0;
 
-  const dryStereoBuf = offlineCtx.createBuffer(2, sourceBuffer.length, sr);
-  if (hasDriveRegion) {
-    // D233: Driveの全曲amountCurve(Float32Array)を保持せず、131072 sample単位で
-    // 同じRegion補間を作って即サチュレーションへ使用し、そのchunkを破棄する。
-    await renderDriveRegionStereoChunked(
-      sourceBuffer,
-      dryStereoBuf,
-      regions,
-      baseDrive,
-      sr,
-      driveCharacter === 'asymmetric',
-      shouldCancel
-    );
-  } else {
-    dryStereoBuf.copyToChannel(sourceBuffer.getChannelData(0), 0);
-    dryStereoBuf.copyToChannel(sourceBuffer.getChannelData(isStereoIn ? 1 : 0), 1);
+  let dryBuffer = sourceBuffer;
+  if (hasDriveRegion || !direct) {
+    const dryStereoBuf = offlineCtx.createBuffer(2, sourceBuffer.length, sr);
+    dryBuffer = dryStereoBuf;
+    if (hasDriveRegion) {
+      // D233: Driveの全曲amountCurve(Float32Array)を保持せず、131072 sample単位で
+      // 同じRegion補間を作って即サチュレーションへ使用し、そのchunkを破棄する。
+      await renderDriveRegionStereoChunked(
+        sourceBuffer,
+        dryStereoBuf,
+        regions,
+        baseDrive,
+        sr,
+        driveCharacter === 'asymmetric',
+        shouldCancel
+      );
+    } else {
+      dryStereoBuf.copyToChannel(sourceBuffer.getChannelData(0), 0);
+      dryStereoBuf.copyToChannel(sourceBuffer.getChannelData(isStereoIn ? 1 : 0), 1);
+    }
   }
-  const drySrc = offlineCtx.createBufferSource(); drySrc.buffer = dryStereoBuf;
+  const drySrc = offlineCtx.createBufferSource(); drySrc.buffer = dryBuffer;
 
-  const monoBuf = offlineCtx.createBuffer(1, sourceBuffer.length, sr);
-  if (isStereoIn) {
-    const l = sourceBuffer.getChannelData(0), r = sourceBuffer.getChannelData(1);
-    const m = monoBuf.getChannelData(0);
-    for (let i = 0; i < l.length; i++) {
-      m[i] = (l[i] + r[i]) / 2;
-      if ((i & 131071) === 0 && i > 0) {
-        await yieldToBrowser();
-        throwIfFxCancelled(shouldCancel);
-      }
+  let fxSrc, fxIn;
+  if (direct) {
+    fxSrc = dryBuffer === sourceBuffer ? drySrc : offlineCtx.createBufferSource();
+    if (fxSrc !== drySrc) fxSrc.buffer = sourceBuffer;
+    fxIn = fxSrc;
+    if (isStereoIn) {
+      fxIn = offlineCtx.createGain();
+      fxIn.channelCount = 1;
+      fxIn.channelCountMode = 'explicit';
+      fxIn.channelInterpretation = 'speakers';
+      fxSrc.connect(fxIn);
     }
   } else {
-    monoBuf.copyToChannel(sourceBuffer.getChannelData(0), 0);
+    const monoBuf = offlineCtx.createBuffer(1, sourceBuffer.length, sr);
+    if (isStereoIn) {
+      const l = sourceBuffer.getChannelData(0), r = sourceBuffer.getChannelData(1);
+      const m = monoBuf.getChannelData(0);
+      for (let i = 0; i < l.length; i++) {
+        m[i] = (l[i] + r[i]) / 2;
+        if ((i & 131071) === 0 && i > 0) {
+          await yieldToBrowser();
+          throwIfFxCancelled(shouldCancel);
+        }
+      }
+    } else {
+      monoBuf.copyToChannel(sourceBuffer.getChannelData(0), 0);
+    }
+    fxSrc = offlineCtx.createBufferSource(); fxSrc.buffer = monoBuf;
+    fxIn = fxSrc;
   }
-  const fxSrc = offlineCtx.createBufferSource(); fxSrc.buffer = monoBuf;
 
   const merger = offlineCtx.createChannelMerger(2);
 
@@ -268,11 +330,23 @@ async function renderFx(sourceBuffer, sr, shouldCancel) {
   // 「原音そのものの質感を変える」処理なので、wetとして混ぜるのではなく
   // dry信号の経路上に挿入する。
   let dryChain = drySrc;
+  if (dryBuffer.numberOfChannels < 2) {
+    // A mono source played directly is turned into the same channel on both
+    // sides (speakers up-mix), as the old stereo copy was, before the drive.
+    // The drive's oversampling gives other values on a mono signal in
+    // Chromium, so it always gets the stereo one.
+    const upmix = offlineCtx.createGain();
+    upmix.channelCount = 2;
+    upmix.channelCountMode = 'explicit';
+    upmix.channelInterpretation = 'speakers';
+    drySrc.connect(upmix);
+    dryChain = upmix;
+  }
   if (!hasDriveRegion && driveOn && driveAmount > 0) {
     const shaper = offlineCtx.createWaveShaper();
     shaper.curve = buildSaturationCurve(driveAmount, driveCharacter === 'asymmetric');
     shaper.oversample = '4x'; // エイリアシング(折り返しノイズ)対策
-    drySrc.connect(shaper);
+    dryChain.connect(shaper);
     dryChain = shaper;
   }
   const drySplitter = offlineCtx.createChannelSplitter(2);
@@ -288,10 +362,10 @@ async function renderFx(sourceBuffer, sr, shouldCancel) {
   // reverb (stereo-ish: 同じconvolverをL/Rに)
   if (reverbMix > 0 || hasReverbRegion) {
     const conv = offlineCtx.createConvolver();
-    conv.buffer = await buildReverbImpulse(offlineCtx, Math.max(reverbDecay, 0.2), 15, 1, reverbType);
+    conv.buffer = await buildReverbImpulse(offlineCtx, Math.max(reverbDecay, 0.2), 15, 1, reverbType, reverbLabel || 'fx-vocal');
     const wet = offlineCtx.createGain();
     applyFxParamCurve(wet.gain, regions, 'reverbMix', reverbMix, durationSec, sr);
-    fxSrc.connect(conv); conv.connect(wet);
+    fxIn.connect(conv); conv.connect(wet);
     wet.connect(merger, 0, 0); wet.connect(merger, 0, 1);
   }
 
@@ -301,7 +375,7 @@ async function renderFx(sourceBuffer, sr, shouldCancel) {
     const fb = offlineCtx.createGain(); fb.gain.value = delayFeedback;
     const wet = offlineCtx.createGain();
     applyFxParamCurve(wet.gain, regions, 'delayMix', delayMix, durationSec, sr);
-    fxSrc.connect(delay); delay.connect(fb); fb.connect(delay);
+    fxIn.connect(delay); delay.connect(fb); fb.connect(delay);
     delay.connect(wet); wet.connect(merger, 0, 0); wet.connect(merger, 0, 1);
   }
 
@@ -318,8 +392,8 @@ async function renderFx(sourceBuffer, sr, shouldCancel) {
     applyFxMappedParamCurve(gL.gain, regions, 'doublerDepth', baseDepth, durationSec, sr, (v) => 0.35 * v);
     applyFxMappedParamCurve(gR.gain, regions, 'doublerDepth', baseDepth, durationSec, sr, (v) => 0.35 * v);
 
-    fxSrc.connect(dL); dL.connect(gL); gL.connect(merger, 0, 0);
-    fxSrc.connect(dR); dR.connect(gR); gR.connect(merger, 0, 1);
+    fxIn.connect(dL); dL.connect(gL); gL.connect(merger, 0, 0);
+    fxIn.connect(dR); dR.connect(gR); gR.connect(merger, 0, 1);
   }
 
   // 中間段の安全策(強いリミットはExport時の最終段だけに残す。理由はmixTwoBuffers参照)
@@ -327,7 +401,7 @@ async function renderFx(sourceBuffer, sr, shouldCancel) {
   limiter.threshold.value = -1.0; limiter.ratio.value = 4; limiter.attack.value = 0.01; limiter.release.value = 0.15;
   merger.connect(limiter); limiter.connect(offlineCtx.destination);
 
-  drySrc.start(); fxSrc.start();
+  drySrc.start(); if (fxSrc !== drySrc) fxSrc.start();
   throwIfFxCancelled(shouldCancel);
   const rendered = await offlineCtx.startRendering();
   throwIfFxCancelled(shouldCancel);

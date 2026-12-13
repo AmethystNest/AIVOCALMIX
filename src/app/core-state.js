@@ -17,6 +17,9 @@ const state = {
   mixedBufferPreTrim: null, // ↑の音量最終補正をかける"前"の状態(Previewでの音量再調整を高速化するために保持)
   finalBuffer: null,        // Vocal向けFXまで適用した結果(ボーカルのみ、AudioBuffer)
   finalBufferPreTrim: null, // ↑の音量最終補正をかける"前"の状態
+  // Lean mode (src/render/lean-copies.js): set when the copy was let go and
+  // has to be rendered again or rebuilt when needed.
+  mixedPreTrimDropped: false, finalPreTrimDropped: false, mixedSongDropped: false,
   harmonyOnlyBuffer: null,  // 馴染ませ処理後のハモリ単体(ステレオ、ボーカル/伴奏は含まない)
   harmonyOnlyFxBuffer: null,// ↑にHarmony向けFXを適用した結果(ステレオ、ハモリ単体のまま)
   mixedSongBuffer: null,    // Vocal(+Harmony) + 伴奏(実際に聴く/書き出す曲としてのMIX。Harmonyステムがあれば含む)
@@ -179,7 +182,8 @@ const VM_DERIVED_KEYS = [
   'finalBuffer','finalBufferPreTrim','harmonyOnlyBuffer','harmonyOnlyFxBuffer',
   'harmonyProcessedPreTrim','mixedSongBuffer','fxSongBuffer','beforeBuffer',
   'referenceMatch','referenceMatchedBuffer','referenceCorrection','stemReviewCurrentBuffer','stemReviewCurrentLabel',
-  'harmonyDiagCurrentBuffer','harmonyDiagCurrentLabel','renderHistory','_harmonyComputed'
+  'harmonyDiagCurrentBuffer','harmonyDiagCurrentLabel','renderHistory','_harmonyComputed',
+  'mixedPreTrimDropped','finalPreTrimDropped','mixedSongDropped'
 ];
 function snapshotDerivedState() {
   const snap = {};
@@ -193,7 +197,7 @@ function restoreDerivedState(snap) {
   if (!snap) return;
   VM_DERIVED_KEYS.forEach((k) => { if (Object.prototype.hasOwnProperty.call(snap, k)) state[k] = snap[k]; });
   const dlMix = document.getElementById('btnDownloadMix');
-  if (dlMix) dlMix.disabled = !state.mixedSongBuffer;
+  if (dlMix) dlMix.disabled = !(state.mixedSongBuffer || state.mixedSongDropped);
   const dlFx = document.getElementById('btnDownloadFx');
   if (dlFx) dlFx.disabled = !state.fxSongBuffer;
   if (typeof renderHistoryList === 'function') renderHistoryList();
@@ -268,7 +272,10 @@ function releaseDerivedAudioRefs({ keepVocalMix = false } = {}) {
     state.mixedBufferPreTrim = null;
     state.finalBuffer = null;
     state.finalBufferPreTrim = null;
+    state.mixedPreTrimDropped = false;
+    state.finalPreTrimDropped = false;
   }
+  state.mixedSongDropped = false;
   state.harmonyOnlyBuffer = null;
   state.harmonyOnlyFxBuffer = null;
   state.harmonyProcessedPreTrim = null;
@@ -514,11 +521,45 @@ const VM_RESOURCE_POLICY = getVMResourcePolicy();
 function shouldDeferBeforeBufferGeneration() {
   return !!(VM_PLATFORM.isiOS || state.resourceMode === 'guarded');
 }
+// D488: full-rate mono analysis copies (one song length each, Vocal and Inst)
+// are not kept on phones or in guarded mode. They are rebuilt from the input
+// AudioBuffer with the same formula when analysis needs them, so results match.
+function vmReleaseAnalysisMono() {
+  return !!(VM_PLATFORM.isiOS || VM_PLATFORM.isAndroid || state.resourceMode === 'guarded');
+}
+// D488: the stem review / harmony check players keep the last played buffer
+// only so a tap on the track can seek in it. Once Analyze or a Mix/FX render
+// starts, that buffer is about to be stale (an old Mix result, or the
+// instrumental made with the previous MIX method), and holding it keeps a
+// full song length alive. Let it go on every platform.
+function vmReleaseReviewSeekBuffers() {
+  state.stemReviewCurrentBuffer = null;
+  state.stemReviewCurrentLabel = '';
+  state.harmonyDiagCurrentBuffer = null;
+  state.harmonyDiagCurrentLabel = '';
+}
 
 // estimateAudioBufferBytes(): 後方のレンダリング履歴セクションで定義(同一スクリプト内で後の宣言が有効)。
 function formatBytes(bytes) {
   const mb = bytes / (1024 * 1024);
   return mb >= 1024 ? `${(mb/1024).toFixed(2)}GB` : `${mb.toFixed(mb < 100 ? 1 : 0)}MB`;
+}
+// Tells the person how long their audio can be when a load is refused.
+// otherCount is how many other inputs are already loaded; the hint assumes
+// every input has this file's layout and the same length.
+function vmDecodedLengthHint(bytesPerSecond, otherCount) {
+  const cap = VM_RESOURCE_POLICY.maxDecodedInputBytes;
+  if (!(bytesPerSecond > 0) || !Number.isFinite(cap)) return '';
+  const files = 1 + Math.max(0, otherCount || 0);
+  const minutes = Math.floor(cap / (bytesPerSecond * files) / 6) / 10;
+  if (!(minutes > 0)) return '';
+  return files > 1
+    ? `${files}つの音源を同じ形式・同じ長さにそろえるなら約${minutes.toFixed(1)}分までです。`
+    : `この形式の音源は約${minutes.toFixed(1)}分までです。`;
+}
+function vmOtherLoadedInputCount(kind) {
+  return Object.entries(state.inputBufferBytes || {})
+    .filter(([key, bytes]) => key !== kind && bytes > 0).length;
 }
 function projectedInputBytes(kind, newBytes) {
   let total = 0;
@@ -552,7 +593,9 @@ function validateDecodedResourceBudget(kind, buf) {
     const deviceHint = VM_RESOURCE_POLICY.deviceMemoryGB
       ? ` / 端末メモリ目安${VM_RESOURCE_POLICY.deviceMemoryGB}GB`
       : '';
-    throw new Error(`読み込み後の音声メモリが安全上限を超えます (推定${formatBytes(projected)}${deviceHint})。音源を短くするか不要なステムを外してください`);
+    const perSecond = buf.sampleRate * buf.numberOfChannels * 4;
+    const hint = vmDecodedLengthHint(perSecond, vmOtherLoadedInputCount(kind));
+    throw new Error(`読み込み後の音声メモリが安全上限を超えます (推定${formatBytes(projected)}${deviceHint})。${hint}音源を短くするか不要なステムを外してください`);
   }
   return { bytes, projected, guarded: applyResourceMode(projected) };
 }
@@ -596,12 +639,13 @@ function currentMixRevisionToken() {
 function mixResultIsCurrent() {
   return state.renderedSourceRevision === state.sourceRevision &&
          state.renderedConfigRevision === state.renderConfigRevision &&
-         !!state.mixedSongBuffer;
+         !!(state.mixedSongBuffer || state.mixedSongDropped);
 }
 function invalidateFxOutputsOnly() {
   stopPlayback();
   state.finalBuffer = null;
   state.finalBufferPreTrim = null;
+  state.finalPreTrimDropped = false;
   state.harmonyOnlyFxBuffer = null;
   state.fxSongBuffer = null;
   state.referenceMatchedBuffer = null;
@@ -609,6 +653,8 @@ function invalidateFxOutputsOnly() {
   state.fxRenderedRevision = -1;
   const dlFx = document.getElementById('btnDownloadFx');
   if (dlFx) dlFx.disabled = true;
+  // Lean mode: the Mix song was let go while the FX song stood in for it.
+  if (state.mixedSongDropped && typeof vmRestoreMixSongSoon === 'function') vmRestoreMixSongSoon();
 }
 function markMixConfigChanged(kind = 'mix') {
   if (typeof vmSpectrumGeneration !== 'undefined') vmSpectrumGeneration++;
@@ -708,13 +754,28 @@ function assertCurrentMixForOutput() {
   if (!mixResultIsCurrent()) {
     throw new Error('現在の設定に対するMIXが未レンダリングです。Mixタブで再レンダリングしてください');
   }
-  validateAudioBufferInvariant(state.mixedSongBuffer, 'MIX結果');
+  validateAudioBufferInvariant(state.mixedSongBuffer || (state.mixedSongDropped ? getLatestSongBuffer() : null), 'MIX結果');
 }
 
 // 重いUI更新の直後に同期的な重い処理(FFT解析、サンプル配列処理等)を続けると、
 // ブラウザがテキスト変更を描画する前に処理が終わってしまい、「解析中...」等の
 // 状態表示が一切見えないバグになる。この関数を挟むことで、必ず一度描画してから
 // 処理を続けることを保証する。
+let vmLastYieldAt = 0;
+const VM_YIELD_BUDGET_MS = 32;
 function yieldToBrowser() {
-  return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  return new Promise((resolve) => requestAnimationFrame(() => setTimeout(() => {
+    vmLastYieldAt = performance.now();
+    resolve();
+  }, 0)));
+}
+
+// Long chunk loops call this between chunks. Waiting for a frame after every
+// chunk made exports mostly idle (docs/M7_PERFORMANCE.md: about 9 of 11.7 s
+// waiting), so it only yields once the page has been busy for a while; the
+// UI still gets a frame at least every ~32 ms of work. Scheduling only: the
+// processed samples are the same.
+function yieldToBrowserIfDue() {
+  if (performance.now() - vmLastYieldAt < VM_YIELD_BUDGET_MS) return Promise.resolve();
+  return yieldToBrowser();
 }

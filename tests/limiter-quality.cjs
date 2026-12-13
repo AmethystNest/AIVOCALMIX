@@ -9,7 +9,7 @@ const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const dsp = read('src/dsp/sample-dsp.js');
 const wasmHelpers = dsp.slice(dsp.indexOf('function vmDecodeBase64Bytes('), dsp.indexOf('async function vmEnsureWasmDspRuntime('));
-const ctx = { console, WebAssembly, atob, performance, setTimeout, Math, yieldToBrowser: async () => {} };
+const ctx = { console, WebAssembly, atob, performance, setTimeout, Math, yieldToBrowser: async () => {}, yieldToBrowserIfDue: async () => {} };
 vm.createContext(ctx);
 vm.runInContext(`${dsp}\nthis.api = { applyLookaheadLimiter };`, ctx);
 const { applyLookaheadLimiter } = ctx.api;

@@ -84,12 +84,15 @@ function buildHqResamplerCoefficients(srcSr, dstSr) {
   return coeffs;
 }
 
-async function resampleHighQualityForExport(buffer, targetSr, shouldCancel) {
-  if (!buffer || buffer.sampleRate === targetSr) return buffer;
-
+// Export-rate signal, one output chunk at a time. resampleHighQualityForExport
+// and the streaming export both use this, so the chunks (and therefore every
+// output sample) are the same. gains: recorded gain steps applied to each
+// copied input chunk (vmApplyGainStepsToArray), so the source is never
+// modified. Returns null when the WASM resampler is unavailable.
+async function vmCreateHqResampleStream(buffer, targetSr, gains) {
   const srcSr = buffer.sampleRate;
   const runtime = await vmEnsureHqResamplerRuntime();
-  if (!runtime) return resampleIfNeeded(buffer, targetSr);
+  if (!runtime) return null;
 
   const phases = VM_HQ_RESAMPLER_PHASES;
   const taps = VM_HQ_RESAMPLER_TAPS;
@@ -103,14 +106,77 @@ async function resampleHighQualityForExport(buffer, targetSr, shouldCancel) {
   const coeffPtr = runtime.heapBase;
   const inputPtr = (coeffPtr + coeffs.byteLength + 15) & ~15;
   const outputPtr = (inputPtr + maxInputLen * 4 + 15) & ~15;
-
   vmEnsureHqResamplerMemory(runtime, (outputPtr - runtime.heapBase) + outChunk * 4 + 64);
-  new Float32Array(runtime.memory.buffer, coeffPtr, coeffs.length).set(coeffs);
 
+  const stream = {
+    targetFrames,
+    outChunk,
+    numberOfChannels: buffer.numberOfChannels,
+    // Writes output frames [outStart, outStart + outChunk) of channel ch into
+    // destination at destOffset and returns how many were written.
+    readChunk(ch, outStart, destination, destOffset) {
+      // Another resample may have used the module memory in between.
+      if (runtime.vmCoeffOwner !== stream) {
+        new Float32Array(runtime.memory.buffer, coeffPtr, coeffs.length).set(coeffs);
+        runtime.vmCoeffOwner = stream;
+      }
+      const source = buffer.getChannelData(ch);
+      const outEnd = Math.min(targetFrames, outStart + outChunk);
+      const outLen = outEnd - outStart;
+      const globalStartPos = outStart * ratio;
+      const globalEndPos = (outEnd - 1) * ratio;
+
+      const srcStart = Math.max(0, Math.floor(globalStartPos) - half - 3);
+      const srcEnd = Math.min(source.length, Math.ceil(globalEndPos) + half + 4);
+      const inputLen = Math.max(0, srcEnd - srcStart);
+      if (inputLen <= 0) {
+        destination.fill(0, destOffset || 0, (destOffset || 0) + outLen);
+        return outLen;
+      }
+
+      const wasmInput = new Float32Array(runtime.memory.buffer, inputPtr, maxInputLen);
+      wasmInput.fill(0, 0, inputLen);
+      wasmInput.set(source.subarray(srcStart, srcEnd), 0);
+      vmApplyGainStepsToArray(wasmInput, 0, inputLen, gains);
+
+      runtime.exports.vm_resample_polyphase(
+        inputPtr, inputLen, coeffPtr, phases, taps,
+        outputPtr, outLen,
+        globalStartPos - srcStart,
+        ratio
+      );
+
+      const wasmOutput = new Float32Array(runtime.memory.buffer, outputPtr, outLen);
+      destination.set(wasmOutput, destOffset || 0);
+      return outLen;
+    }
+  };
+  return stream;
+}
+
+async function resampleHighQualityForExport(buffer, targetSr, shouldCancel, gains) {
+  if (!buffer || buffer.sampleRate === targetSr) return buffer;
+
+  const stream = await vmCreateHqResampleStream(buffer, targetSr, gains);
+  if (!stream) {
+    if (gains && gains.length) {
+      // Fallback works on a gained copy so the shared source stays unchanged.
+      const copy = audioCtx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+      for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+        const data = copy.getChannelData(ch);
+        data.set(buffer.getChannelData(ch));
+        vmApplyGainStepsToArray(data, 0, data.length, gains);
+      }
+      return resampleIfNeeded(copy, targetSr);
+    }
+    return resampleIfNeeded(buffer, targetSr);
+  }
+
+  const targetFrames = stream.targetFrames;
+  const outChunk = stream.outChunk;
   const result = audioCtx.createBuffer(buffer.numberOfChannels, targetFrames, targetSr);
 
   for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
-    const source = buffer.getChannelData(ch);
     const destination = result.getChannelData(ch);
 
     for (let outStart = 0; outStart < targetFrames; outStart += outChunk) {
@@ -121,30 +187,9 @@ async function resampleHighQualityForExport(buffer, targetSr, shouldCancel) {
       }
 
       const outEnd = Math.min(targetFrames, outStart + outChunk);
-      const outLen = outEnd - outStart;
-      const globalStartPos = outStart * ratio;
-      const globalEndPos = (outEnd - 1) * ratio;
+      stream.readChunk(ch, outStart, destination, outStart);
 
-      const srcStart = Math.max(0, Math.floor(globalStartPos) - half - 3);
-      const srcEnd = Math.min(source.length, Math.ceil(globalEndPos) + half + 4);
-      const inputLen = Math.max(0, srcEnd - srcStart);
-      if (inputLen <= 0) continue;
-
-      const wasmInput = new Float32Array(runtime.memory.buffer, inputPtr, maxInputLen);
-      wasmInput.fill(0, 0, inputLen);
-      wasmInput.set(source.subarray(srcStart, srcEnd), 0);
-
-      runtime.exports.vm_resample_polyphase(
-        inputPtr, inputLen, coeffPtr, phases, taps,
-        outputPtr, outLen,
-        globalStartPos - srcStart,
-        ratio
-      );
-
-      const wasmOutput = new Float32Array(runtime.memory.buffer, outputPtr, outLen);
-      destination.set(wasmOutput, outStart);
-
-      if (outEnd < targetFrames) await yieldToBrowser();
+      if (outEnd < targetFrames) await yieldToBrowserIfDue();
     }
     await yieldToBrowser();
   }
