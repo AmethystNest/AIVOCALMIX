@@ -84,6 +84,8 @@ jobs:
         run: node tests/unexpected-error-notice.cjs
       - name: Install prompt (Android)
         run: node tests/install-prompt.cjs
+      - name: iPhone memory test page
+        run: node tests/memory-test-page.cjs
       - name: Audio session (silent switch)
         run: node tests/audio-session.cjs
       - name: Segment seam measurement (prints differences only)
