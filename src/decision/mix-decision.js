@@ -57,7 +57,7 @@ const DEFAULT_MIX_RULES = {
   shortDelay: { enabled: false, dynamicRangeLowThresholdDb: 3, timeMs: 70, feedback: 0.15, mix: 0.12 },
   exciter: { enabled: false, freqHz: 4500, driveDb: 6, mix: 0.15 },
   saturation: { enabled: false, drive: 0.15, asymmetric: false },
-  ducking: { enabled: true, amount: 0.35, forceOn: false }, // マスキング判定時、伴奏を動的にダッキングする(EQより積極的な対策)。forceOnはUploadタブのトグルで明示的に有効化された場合
+  ducking: { enabled: true, amount: 0.35, lowHz: 1000, highHz: 5000, forceOn: false }, // マスキング判定時、伴奏を動的にダッキングする(EQより積極的な対策)。forceOnはUploadタブのトグルで明示的に有効化された場合
   stereoWidth: { enabled: false, width: 0.5 },
   // マルチバンドコンプレッション。ONの場合、通常の(帯域を分けない)2段コンプの
   // 代わりに使う。低域<250Hz/中域250Hz-4kHz/高域>4kHzを独立して圧縮するため、
@@ -563,13 +563,13 @@ function decideChain(analysis, rel, rules) {
   if (rel.maskingRatio2_5k > bl.maskingRatioThreshold) {
     steps.push({ name: 'peakingEq', params: bl.maskingEq, reason: `伴奏との帯域競合を検出。${diagnosis.primaryCause === 'masking' ? '埋もれの主因と判定。' : ''}総合${rel.maskingRatio2_5k.toFixed(2)}, SNR ${rel.maskingSnrDb1_4k.toFixed(1)}dB, 重なり${rel.spectralOverlap1_4k.toFixed(2)}` });
     if (r.ducking.enabled) {
-      steps.push({ name: 'ducking', params: { amount: r.ducking.amount },
+      steps.push({ name: 'ducking', params: { amount: r.ducking.amount, lowHz: r.ducking.lowHz, highHz: r.ducking.highHz },
         reason: 'マスキングが疑われるため、EQだけでなく伴奏をボーカルの音量に連動して動的にダッキング(サイドチェイン風)' });
     }
   } else if (r.ducking.enabled && r.ducking.forceOn) {
     // マスキングが検出されなくても、Uploadタブのトグルで明示的にONにした場合は
     // 常にダッキングを効かせる(「MIXにダッキングも追加」という明示的な意図への対応)。
-    steps.push({ name: 'ducking', params: { amount: r.ducking.amount },
+    steps.push({ name: 'ducking', params: { amount: r.ducking.amount, lowHz: r.ducking.lowHz, highHz: r.ducking.highHz },
       reason: '手動でダッキングを有効化(マスキング未検出でも、ボーカルの音量に連動して伴奏を常時ダッキング)' });
   }
   if (rel.vocalPresenceRatio1_3k < bl.presenceLowThreshold && (rel.placement === 'buried' || rel.maskingRatio2_5k > bl.maskingRatioThreshold)) {

@@ -279,12 +279,13 @@ async function combineWithInstrumental(buf, ownsBuf) {
     const numCh = instTreated.numberOfChannels;
     // Same multiply either way; writing in place skips one full-length copy.
     const ducked = ownsInst ? instTreated : audioCtx.createBuffer(numCh, instTreated.length, sr);
+    const band = vmCreateDuckBand(numCh, sr, duckingStep.params); // D501: presence band only
     for (let ch = 0; ch < numCh; ch++) {
       const src = instTreated.getChannelData(ch);
       const dst = ducked.getChannelData(ch);
       const n = Math.min(src.length, gainCurve.length);
       for (let i = 0; i < n; i++) {
-        dst[i] = src[i] * gainCurve[i];
+        dst[i] = band ? src[i] + (gainCurve[i] - 1) * vmDuckBandStep(band, ch, src[i]) : src[i] * gainCurve[i];
         if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
       }
       for (let i = n; i < src.length; i++) dst[i] = src[i];

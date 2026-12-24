@@ -210,14 +210,21 @@ async function planFor(targetSr, bitDepth) {
       vocal: makeStem(2, sr * 9 + 311, sr, 1, 0.9, 220),
       harmony: makeStem(1, sr * 8 + 17, sr, 2, 0.5, 330),
       inst: makeStem(2, sr * 10 + 4099, sr, 3, 1.1, 110),
-      chain: [{ name: 'ducking', params: { amount: 0.35 } }, { name: 'sectionBalance', params: { windowSec: 2 } }],
+      chain: [{ name: 'ducking', params: { amount: 0.35, lowHz: 1000, highHz: 5000 } }, { name: 'sectionBalance', params: { windowSec: 2 } }],
       treatment: 'push',
     },
     {
       label: 'vocal+inst (inst shorter), ducking, natural',
       vocal: makeStem(1, sr * 8 + 1, sr, 4, 1.4, 260),
       inst: makeStem(2, sr * 5 + 900, sr, 5, 1.0, 90),
-      chain: [{ name: 'ducking', params: { amount: 0.5 } }],
+      chain: [{ name: 'ducking', params: { amount: 0.5 } }], // before D501: whole instrumental
+      treatment: 'natural',
+    },
+    {
+      label: 'vocal+inst (mono inst longer), presence-band ducking',
+      vocal: makeStem(2, sr * 6 + 5, sr, 9, 1.2, 240),
+      inst: makeStem(1, sr * 7 + 333, sr, 10, 1.0, 1500),
+      chain: [{ name: 'ducking', params: { amount: 0.5, lowHz: 1000, highHz: 5000 } }],
       treatment: 'natural',
     },
     {

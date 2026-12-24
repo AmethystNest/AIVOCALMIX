@@ -390,6 +390,35 @@ async function applyTransientBoost(samples, sr, boostDb) {
 // 自体に軽いローパス平滑化をかけることで、音節単位の細かい上下動を均し、
 // フレーズ全体としての緩やかな「呼吸」のような自然な動きにした。
 
+// D501: the ducking lowers only the instrumental's presence band (where the
+// voice's words sit) instead of the whole instrumental, so the kick, bass and
+// cymbals keep their level while the vocal sings. The ducked instrumental is
+// x + (g - 1) * band(x), with band a 2nd-order bandpass of 0 dB peak gain
+// centred between lowHz and highHz (RBJ constant-peak form, double
+// precision, one state per channel). That is a peaking dip of depth g at the
+// centre which never boosts any frequency (|1 + (g-1)H| <= 1 for g <= 1),
+// and g = 1 leaves x as it is. Without lowHz/highHz (chains from before
+// D501) the whole instrumental is ducked as before.
+function vmCreateDuckBand(numCh, sr, params) {
+  const lowHz = params && params.lowHz, highHz = params && params.highHz;
+  if (!(lowHz > 0) || !(highHz > lowHz) || highHz >= sr / 2) return null;
+  const f0 = Math.sqrt(lowHz * highHz), q = f0 / (highHz - lowHz);
+  const w0 = 2 * Math.PI * f0 / sr, alpha = Math.sin(w0) / (2 * q), a0 = 1 + alpha;
+  return {
+    c: [alpha / a0, 0, -alpha / a0, (-2 * Math.cos(w0)) / a0, (1 - alpha) / a0],
+    z: new Float64Array(numCh * 4), // per channel: x1 x2 y1 y2
+    snapshot() { return this.z.slice(); },
+    restore(z) { this.z.set(z); },
+  };
+}
+// The band of one input sample on channel ch (advances that channel's state).
+function vmDuckBandStep(band, ch, x) {
+  const z = band.z, o = ch * 4, c = band.c;
+  const y = c[0] * x + c[2] * z[o + 1] - c[3] * z[o + 2] - c[4] * z[o + 3];
+  z[o + 1] = z[o]; z[o] = x; z[o + 3] = z[o + 2]; z[o + 2] = y;
+  return y;
+}
+
 async function computeDuckingGainCurveFromAudioBuffer(buffer, sr, amount) {
   const attack = Math.exp(-1 / (sr * 0.035));
   const release = Math.exp(-1 / (sr * 0.45));
