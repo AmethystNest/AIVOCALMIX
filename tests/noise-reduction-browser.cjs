@@ -73,9 +73,14 @@ function inst() {
         if (el.checked !== v) { el.checked = v; el.dispatchEvent(new Event('change')); }
       }, on);
       await page.locator('.tab-btn[data-screen="mix"]').click();
-      await page.waitForFunction(() => document.body.dataset.screen === 'mix' && !document.querySelector('#btnRenderMix').disabled, null, { timeout: 60000 });
-      await page.evaluate(() => { state.mixedBuffer = null; });
-      await page.locator('#btnRenderMix').click();
+      const idle = () => !state.isRendering && !state.isAnalyzing && !state.isExporting && !state.referenceBusy && !state.meterBusy && !(state.activeLoads > 0);
+      try {
+        await page.waitForFunction(`(${idle})()`, null, { timeout: 60000 });
+      } catch (e) {
+        console.log('not idle:', await page.evaluate(() => JSON.stringify({ screen: document.body.dataset.screen, isRendering: state.isRendering, isAnalyzing: state.isAnalyzing, isExporting: state.isExporting, referenceBusy: state.referenceBusy, meterBusy: state.meterBusy, activeLoads: state.activeLoads, disabled: document.querySelector('#btnRenderMix').disabled })));
+        throw e;
+      }
+      await page.evaluate(() => { state.mixedBuffer = null; document.getElementById('btnRenderMix').click(); });
       await page.waitForFunction(() => !!state.mixedBuffer && !document.querySelector('#btnDownloadMix').disabled, null, { timeout: 180000 });
       results[on ? 'on' : 'off'] = await page.evaluate(({ SR, SEC }) => {
         const step = state.chain.find((s) => s.name === 'noiseReduction');
@@ -84,7 +89,25 @@ function inst() {
         let sung = 0, pause = 0, k = 0;
         // The last 0.5 s of each pause, after any reverb has died away.
         for (let p = 0; p + 3 <= SEC; p += 3) { sung += lvl(p + 0.3, p + 1.5); pause += lvl(p + 2.4, p + 2.9); k++; }
-        return { inChain: !!step, result: step ? step.result : null, sungDb: sung / k, pauseDb: pause / k };
+        return { inChain: !!step, result: step ? step.result : null, sungDb: sung / k, pauseDb: pause / k, chain: state.chain.map((s) => s.name).join(',') };
+      }, { SR, SEC });
+      // The same measurement on the vocal after the sample-processing steps
+      // alone (before the compressors and the rest of the graph).
+      results[(on ? 'on' : 'off') + 'Prep'] = await page.evaluate(async ({ SR, SEC }) => {
+        const src = state.vocalBuffer;
+        const L0 = src.getChannelData(0), R0 = src.numberOfChannels > 1 ? src.getChannelData(1) : L0;
+        const chain = state.chain.map((s) => ({ name: s.name, params: Object.assign({}, s.params) }));
+        const out = await applyPreProcessingSteps(L0, R0, SR, chain, null);
+        const L = out.left;
+        const lvl = (a, z) => { let e = 0; for (let i = Math.floor(a * SR); i < Math.floor(z * SR); i++) e += L[i] * L[i]; return 10 * Math.log10(e / ((z - a) * SR) + 1e-30); };
+        let sung = 0, pause = 0, k = 0;
+        for (let p = 0; p + 3 <= SEC; p += 3) { sung += lvl(p + 0.3, p + 1.5); pause += lvl(p + 2.4, p + 2.9); k++; }
+        let srcSung = 0, srcPause = 0;
+        for (let p = 0; p + 3 <= SEC; p += 3) {
+          const l = (a, z) => { let e = 0; for (let i = Math.floor(a * SR); i < Math.floor(z * SR); i++) e += L0[i] * L0[i]; return 10 * Math.log10(e / ((z - a) * SR) + 1e-30); };
+          srcSung += l(p + 0.3, p + 1.5); srcPause += l(p + 2.4, p + 2.9);
+        }
+        return { sungDb: sung / k, pauseDb: pause / k, sourceSungDb: srcSung / k, sourcePauseDb: srcPause / k };
       }, { SR, SEC });
     }
     console.log(JSON.stringify(results));
