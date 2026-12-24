@@ -72,7 +72,12 @@ function inst() {
         const el = document.getElementById('vocalNoiseReduction');
         if (el.checked !== v) { el.checked = v; el.dispatchEvent(new Event('change')); }
       }, on);
-      await page.locator('.tab-btn[data-screen="mix"]').click();
+      // Three steps (D504): the Mix screen sits under the finish step.
+      if (await page.evaluate(() => document.body.dataset.screen) !== 'mix') {
+        await page.locator('.step-btn[data-step="finish"]').click();
+        await page.waitForFunction(() => document.body.dataset.screen === 'mix' || document.body.dataset.screen === 'preview');
+        if (await page.evaluate(() => document.body.dataset.screen) !== 'mix') await page.locator('.tab-btn[data-screen="mix"]').click();
+      }
       const idle = () => !state.isRendering && !state.isAnalyzing && !state.isExporting && !state.referenceBusy && !state.meterBusy && !(state.activeLoads > 0);
       try {
         await page.waitForFunction(`(${idle})()`, null, { timeout: 60000 });
