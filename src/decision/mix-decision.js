@@ -97,6 +97,9 @@ const DEFAULT_MIX_RULES = {
   // D505: 吹かれ(マイクに息が当たった低い破裂音)を見つけた所だけ低域を下げる。
   // mode: 'off' / 'light' / 'standard' / 'strong'(src/dsp/plosive.js)。
   plosiveRepair: { mode: 'standard' },
+  // D506: 曲のテンポに合わせたディレイ。note: 'off' / '1/8' / '1/8d'(付点8分) / '1/4'、
+  // amount: 'light' / 'standard' / 'more'、bpm: 解析で推定した値(または手入力)。
+  tempoDelay: { note: 'off', amount: 'standard', bpm: null },
   // 「透明感」トグル(主に女性ボーカル向け)。息づかいの自然な空気感を残しつつ
   // 超高域(10kHz以上)にきらめきを加え、中低域の こもりを軽く整理して抜け感を出す。
   // MIXパターン・距離感とは独立した第3の軸として、どの組み合わせにも重ねられる。
@@ -665,6 +668,18 @@ function decideChain(analysis, rel, rules) {
 
   if (r.saturation.enabled) {
     steps.push({ name: 'saturation', params: r.saturation, reason: 'このMIXパターンの質感としてサチュレーション(倍音)を軽く付加' });
+  }
+  // テンポに合わせたディレイ(D506)。サ行・こもりを抑えた返りを、歌の合間に聞かせる。
+  const td = r.tempoDelay;
+  if (td && td.note && td.note !== 'off' && Number.isFinite(td.bpm) && td.bpm >= 40 && td.bpm <= 260) {
+    const beatMs = 60000 / td.bpm;
+    const timeMs = Math.round((td.note === '1/4' ? beatMs : td.note === '1/8d' ? beatMs * 0.75 : beatMs * 0.5) * 100) / 100;
+    const amounts = { light: { mix: 0.12, feedback: 0.22 }, standard: { mix: 0.18, feedback: 0.3 }, more: { mix: 0.26, feedback: 0.38 } };
+    const a = amounts[td.amount] || amounts.standard;
+    const noteLabel = { '1/8': '8分', '1/8d': '付点8分', '1/4': '4分' }[td.note];
+    const amountLabel = { light: '控えめ', standard: '標準', more: '多め' }[td.amount] || '標準';
+    steps.push({ name: 'tempoDelay', params: { bpm: td.bpm, note: td.note, timeMs, feedback: a.feedback, mix: a.mix, duckDb: 9, hpHz: 250, lpHz: 4500 },
+      reason: `曲のテンポ(${td.bpm} BPM)の${noteLabel}(${timeMs.toFixed(0)}ms)で左右に返るディレイ。歌っている間は返りを下げ、合間で聞かせる(${amountLabel})` });
   }
   if (r.stereoWidth.enabled) {
     steps.push({ name: 'stereoWiden', params: { width: r.stereoWidth.width }, reason: 'このMIXパターンではステレオ感を広げて開放的な印象にする' });

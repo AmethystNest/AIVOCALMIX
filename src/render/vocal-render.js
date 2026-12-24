@@ -427,6 +427,9 @@ async function renderChainGraph(sr, chain, sourceFrames, totalFrames, fillSource
       const shaper = offlineCtx.createWaveShaper(); shaper.curve = buildSaturationCurve(step.params.drive, step.params.asymmetric);
       shaper.oversample = '4x'; // 同上(エイリアシングによる濁りを防ぐ)
       node.connect(shaper); node = shaper;
+    } else if (step.name === 'tempoDelay') {
+      // Rendered only by the chain-ordered Mix (src/render/mix-ordered.js);
+      // the old order (VM_LEGACY_MIX_ORDER) leaves it out.
     } else if (step.name === 'shortDelay') {
       const delay = offlineCtx.createDelay(0.5); delay.delayTime.value = step.params.timeMs / 1000;
       const fb = offlineCtx.createGain(); fb.gain.value = step.params.feedback;

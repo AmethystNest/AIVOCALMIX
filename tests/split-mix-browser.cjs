@@ -74,6 +74,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         { name: 'deEsser', params: { freqHz: 6500, thresholdDb: -26, ratio: 4 } },
         { name: 'compressor', params: { thresholdDb: -22, ratio: 3.5, attackMs: 8, releaseMs: 120 } },
         { name: 'saturation', params: { drive: 0.3, asymmetric: false } },
+        { name: 'tempoDelay', params: { bpm: 120, note: '1/8d', timeMs: 375, feedback: 0.3, mix: 0.18, duckDb: 9, hpHz: 250, lpHz: 4500 } },
         { name: 'sibilanceAwareExciter', params: { freqHz: 10000, driveDb: 4, mix: 0.16 } },
         { name: 'reverb', params: { decay: 1.4, predelayMs: 30, mix: 0.25 } },
         { name: 'shortDelay', params: { timeMs: 120, feedback: 0.3, mix: 0.12 } },

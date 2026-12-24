@@ -43,7 +43,7 @@ const VM_ORDERED_IGNORED_STEPS = new Set(['ducking', 'sectionBalance']); // appl
 // never matched with them in the chain, measured in Chromium), and they are
 // simple enough to run exactly as written (see vmOrderedThickenInPlace and
 // vmOrderedWidenInPlace).
-const VM_ORDERED_APP_GRAPH_STEPS = new Set(['thickenDelay', 'stereoWiden']);
+const VM_ORDERED_APP_GRAPH_STEPS = new Set(['thickenDelay', 'stereoWiden', 'tempoDelay']); // tempoDelay: app only (src/dsp/tempo-delay.js)
 
 // thickenDelay: each channel plus `mix` times itself delayed by timeLMs /
 // timeRMs, the delay read between samples by linear interpolation, as the
@@ -186,6 +186,7 @@ async function vmRenderMixVocalOrdered(vocalL, vocalR, sr, chain, opts) {
       await flush();
       const L = out.getChannelData(0), R = out.getChannelData(1);
       if (step.name === 'thickenDelay') vmOrderedThickenInPlace(L, R, sr, step.params);
+      else if (step.name === 'tempoDelay') await vmTempoDelayInPlace(L, R, sr, step.params);
       else vmOrderedWidenInPlace(L, R, step.params);
       sourceFrames = total;
       region = total;
