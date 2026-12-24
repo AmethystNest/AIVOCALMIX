@@ -124,6 +124,10 @@ async function applyPreProcessingSteps(samplesL, samplesR, sr, chain, onStepProg
         console.warn('[precision-compressor/fallback-webaudio]', e);
         vmPrecisionCompressorApplied.delete(step);
       }
+    } else if (step.name === 'plosiveRepair') {
+      const repaired = await applyPlosiveRepairStereoCooperative(outL, outR, sr, step.params);
+      outL = repaired.left;
+      outR = repaired.right;
     } else if (step.name === 'breathControl') {
       try {
         const breathed = await detectAndReduceBreathsStereoCooperative(
@@ -278,7 +282,7 @@ async function renderChainGraph(sr, chain, sourceFrames, totalFrames, fillSource
 
   let node = src;
   for (const step of chain) {
-    if (step.name === 'inputLevel' || step.name === 'gainRider' || step.name === 'expander' || step.name === 'clickReduction' || step.name === 'breathControl' || step.name === 'dynamicEQ' || step.name === 'sectionBalance' || step.name === 'reverbTailGate' || step.name === 'clipRepair' || step.name === 'sibilanceAwareExciter') {
+    if (step.name === 'inputLevel' || step.name === 'gainRider' || step.name === 'expander' || step.name === 'clickReduction' || step.name === 'breathControl' || step.name === 'dynamicEQ' || step.name === 'sectionBalance' || step.name === 'reverbTailGate' || step.name === 'clipRepair' || step.name === 'sibilanceAwareExciter' || step.name === 'plosiveRepair') {
       continue; // applyPreProcessingStepsで既に適用済み(サンプル配列への前処理)
     } else if (step.name === 'highpass' || step.name === 'dcBlock') {
       const f = offlineCtx.createBiquadFilter();

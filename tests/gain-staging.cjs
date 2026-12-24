@@ -17,7 +17,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 vm.runInContext(['src/analysis/spectrum-core.js', 'src/analysis/vocal-analysis.js', 'src/decision/mix-decision.js',
-  'src/dsp/sample-dsp.js', 'src/dsp/cooperative-dsp.js', 'src/render/vocal-render.js', 'src/dsp/inplace-preprocess.js'].map(read).join('\n') +
+  'src/dsp/sample-dsp.js', 'src/dsp/cooperative-dsp.js', 'src/render/vocal-render.js', 'src/dsp/plosive.js', 'src/dsp/inplace-preprocess.js'].map(read).join('\n') +
   '\nthis.api = { analyze, getMixRulesForPreset, decideChain, applyPreProcessingSteps, applyPreProcessingStepsInPlace };', ctx);
 const api = ctx.api;
 

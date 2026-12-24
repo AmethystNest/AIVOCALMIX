@@ -25,7 +25,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles/app.css?v=v107l-d504-three-steps">
+<link rel="stylesheet" href="./styles/app.css?v=v107m-d505-plosive">
 
 
 <!-- v80-D5 STATE STABILITY CONTRACT
@@ -41,13 +41,13 @@
   Rejected outer leaf/vine ornament must not be reintroduced.
   UI-only revisions must not alter DSP code paths.
 -->
-<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107l-d504-three-steps">
+<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107m-d505-plosive">
 
 
-<script src="./src/ui/hard-reset.js?v=v107l-d504-three-steps"></script>
+<script src="./src/ui/hard-reset.js?v=v107m-d505-plosive"></script>
 
 
-<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107l-d504-three-steps">
+<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107m-d505-plosive">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AIVOCALMIX">
 <meta property="og:url" content="https://AmethystNest.github.io/AIVOCALMIX/">
@@ -202,6 +202,16 @@
         <label>透明感(Air)</label>
         <input type="checkbox" id="vocalAirEnhance">
         <span class="sub">超高域のきらめきを足し、中低域のこもりを軽く整理。主に女性ボーカル向け</span>
+      </div>
+      <div class="fx-row">
+        <label for="vocalPlosive">吹かれ対策</label>
+        <select id="vocalPlosive">
+          <option value="off">しない</option>
+          <option value="light">弱め</option>
+          <option value="standard" selected>標準</option>
+          <option value="strong">強め</option>
+        </select>
+        <span class="sub">マイクに息が当たった「ボッ」という低い音を見つけた所だけ下げます。見つからなければ音は変わりません</span>
       </div>
       <div class="fx-row">
         <label>ブレス自動処理</label>
@@ -845,42 +855,43 @@
 </div>
 </div>
 
-<script src="./src/navigation-guard.js?v=v107l-d504-three-steps"></script>
-<script src="./src/audio/wav-codec.js?v=v107l-d504-three-steps"></script>
-<script src="./src/audio/render-memory-preflight.js?v=v107l-d504-three-steps"></script>
-<script src="./src/analysis/spectrum-core.js?v=v107l-d504-three-steps"></script>
-<script src="./src/analysis/vocal-analysis.js?v=v107l-d504-three-steps"></script>
-<script src="./src/dsp/sample-dsp.js?v=v107l-d504-three-steps"></script>
-<script src="./src/audio/loudness.js?v=v107l-d504-three-steps"></script>
-<script src="./src/audio/sample-peak.js?v=v107l-d504-three-steps"></script>
-<script src="./src/audio/hq-resampler.js?v=v107l-d504-three-steps"></script>
-<script src="./src/audio/true-peak.js?v=v107l-d504-three-steps"></script>
-<script src="./src/dsp/cooperative-dsp.js?v=v107l-d504-three-steps"></script>
-<script src="./src/dsp/app-convolver.js?v=v107l-d504-three-steps"></script>
-<script src="./src/dsp/inplace-preprocess.js?v=v107l-d504-three-steps"></script>
-<script src="./src/harmony/harmony-analysis.js?v=v107l-d504-three-steps"></script>
-<script src="./src/dsp/dc-block.js?v=v107l-d504-three-steps"></script>
-<script src="./src/render/vocal-render.js?v=v107l-d504-three-steps"></script>
-<script src="./src/render/split-mix.js?v=v107l-d504-three-steps"></script>
-<script src="./src/render/mix-ordered.js?v=v107l-d504-three-steps"></script>
-<script src="./src/render/harmony-render.js?v=v107l-d504-three-steps"></script>
-<script src="./src/render/split-harmony.js?v=v107l-d504-three-steps"></script>
-<script src="./src/export/youtube-master.js?v=v107l-d504-three-steps"></script>
-<script src="./src/export/premaster.js?v=v107l-d504-three-steps"></script>
-<script src="./src/export/segmented-export.js?v=v107l-d504-three-steps"></script>
-<script src="./src/render/split-assembly.js?v=v107l-d504-three-steps"></script>
-<script src="./src/render/lean-copies.js?v=v107l-d504-three-steps"></script>
-<script src="./src/decision/mix-decision.js?v=v107l-d504-three-steps"></script>
-<script src="./src/reference/reference-match-v2.js?v=v107l-d504-three-steps"></script>
-<script src="./src/reference/reference-correction.js?v=v107l-d504-three-steps"></script>
-<script src="./src/audio/upload-decode.js?v=v107l-d504-three-steps"></script>
-<script src="./src/audio/audio-session.js?v=v107l-d504-three-steps"></script>
-<script src="./src/app/core-state.js?v=v107l-d504-three-steps"></script>
-<script src="./src/ui/progress.js?v=v107l-d504-three-steps"></script>
-<script src="./src/audio/mix-combine.js?v=v107l-d504-three-steps"></script>
-<script src="./src/analysis/buffer-spectrum.js?v=v107l-d504-three-steps"></script>
-<script src="./src/export/device-save.js?v=v107l-d504-three-steps"></script>
-<script src="./src/render/fx-render.js?v=v107l-d504-three-steps"></script>
+<script src="./src/navigation-guard.js?v=v107m-d505-plosive"></script>
+<script src="./src/audio/wav-codec.js?v=v107m-d505-plosive"></script>
+<script src="./src/audio/render-memory-preflight.js?v=v107m-d505-plosive"></script>
+<script src="./src/analysis/spectrum-core.js?v=v107m-d505-plosive"></script>
+<script src="./src/analysis/vocal-analysis.js?v=v107m-d505-plosive"></script>
+<script src="./src/dsp/sample-dsp.js?v=v107m-d505-plosive"></script>
+<script src="./src/audio/loudness.js?v=v107m-d505-plosive"></script>
+<script src="./src/audio/sample-peak.js?v=v107m-d505-plosive"></script>
+<script src="./src/audio/hq-resampler.js?v=v107m-d505-plosive"></script>
+<script src="./src/audio/true-peak.js?v=v107m-d505-plosive"></script>
+<script src="./src/dsp/cooperative-dsp.js?v=v107m-d505-plosive"></script>
+<script src="./src/dsp/app-convolver.js?v=v107m-d505-plosive"></script>
+<script src="./src/dsp/plosive.js?v=v107m-d505-plosive"></script>
+<script src="./src/dsp/inplace-preprocess.js?v=v107m-d505-plosive"></script>
+<script src="./src/harmony/harmony-analysis.js?v=v107m-d505-plosive"></script>
+<script src="./src/dsp/dc-block.js?v=v107m-d505-plosive"></script>
+<script src="./src/render/vocal-render.js?v=v107m-d505-plosive"></script>
+<script src="./src/render/split-mix.js?v=v107m-d505-plosive"></script>
+<script src="./src/render/mix-ordered.js?v=v107m-d505-plosive"></script>
+<script src="./src/render/harmony-render.js?v=v107m-d505-plosive"></script>
+<script src="./src/render/split-harmony.js?v=v107m-d505-plosive"></script>
+<script src="./src/export/youtube-master.js?v=v107m-d505-plosive"></script>
+<script src="./src/export/premaster.js?v=v107m-d505-plosive"></script>
+<script src="./src/export/segmented-export.js?v=v107m-d505-plosive"></script>
+<script src="./src/render/split-assembly.js?v=v107m-d505-plosive"></script>
+<script src="./src/render/lean-copies.js?v=v107m-d505-plosive"></script>
+<script src="./src/decision/mix-decision.js?v=v107m-d505-plosive"></script>
+<script src="./src/reference/reference-match-v2.js?v=v107m-d505-plosive"></script>
+<script src="./src/reference/reference-correction.js?v=v107m-d505-plosive"></script>
+<script src="./src/audio/upload-decode.js?v=v107m-d505-plosive"></script>
+<script src="./src/audio/audio-session.js?v=v107m-d505-plosive"></script>
+<script src="./src/app/core-state.js?v=v107m-d505-plosive"></script>
+<script src="./src/ui/progress.js?v=v107m-d505-plosive"></script>
+<script src="./src/audio/mix-combine.js?v=v107m-d505-plosive"></script>
+<script src="./src/analysis/buffer-spectrum.js?v=v107m-d505-plosive"></script>
+<script src="./src/export/device-save.js?v=v107m-d505-plosive"></script>
+<script src="./src/render/fx-render.js?v=v107m-d505-plosive"></script>
 <script id="app-script">
 /* BUILD 2026-retsu-vocalmix-v80-D6-error-boundary */
 /* =========================================================
@@ -953,7 +964,7 @@ function estimateMixPreprocessPeakMemory(buffer, chain) {
   if (names.has('deEsser') || names.has('dynamicEQ')) multiplier = Math.max(multiplier, 3.0);
   if (names.has('sibilanceAwareExciter')) multiplier = Math.max(multiplier, 4.0);
   if (names.has('compressor') || names.has('gainRider') || names.has('expander') || names.has('inputLevel') ||
-      names.has('clickReduction') || names.has('breathControl') ||
+      names.has('clickReduction') || names.has('breathControl') || names.has('plosiveRepair') ||
       names.has('reverbTailGate') || names.has('clipRepair')) {
     multiplier = Math.max(multiplier, 2.0);
   }
@@ -2436,6 +2447,8 @@ function formatStepParams(step) {
       parts.push(`Threshold ${p.thresholdDb.toFixed(0)}dB`, `Ratio ${p.ratio.toFixed(1)}:1`, `Mix ${(p.mix * 100).toFixed(0)}%`); break;
     case 'expander':
       parts.push(`Threshold ${p.thresholdDb.toFixed(0)}dB`, `Ratio ${p.ratio.toFixed(1)}:1`, `Attack ${p.attackMs}ms`, `Release ${p.releaseMs}ms`); break;
+    case 'plosiveRepair':
+      parts.push(`強さ ${({ light: '弱め', standard: '標準', strong: '強め' })[p.mode] || p.mode}`, '吹かれの所だけ低域を下げる'); break;
     case 'breathControl':
       parts.push(`しきい値 ${p.tooLoudDb}dBFS超のみ対象`, `軽減後 ${(p.reduceTo * 100).toFixed(0)}%`); break;
     case 'clipRepair':
@@ -2852,7 +2865,9 @@ function updateMixChainDisplay() {
   const detailLines = formatPresetDetail(presetKey);
   const detailEl = document.getElementById('mixPresetDetailList');
   if (detailEl) detailEl.innerHTML = detailLines.map((l) => `<li>${l}</li>`).join('');
-  const rules = getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalanceOn, breathControlOn, duckingOn, multibandOn, parallelCompOn, recordingSourceOn, reverbAutoOn, thickenDelayOn, reverbTailGateOn, clipRepairOn);
+  const plosiveEl = document.getElementById('vocalPlosive');
+  const rules = Object.assign({}, getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalanceOn, breathControlOn, duckingOn, multibandOn, parallelCompOn, recordingSourceOn, reverbAutoOn, thickenDelayOn, reverbTailGateOn, clipRepairOn),
+    { plosiveRepair: { mode: plosiveEl ? plosiveEl.value : 'standard' } });
   // 効果が重なる組み合わせを選んだ場合、getMixRulesForPresetが自動で
   // 釣り合いを取った上で、その内容を_adjustmentsに記録している。
   // 何が起きたのかユーザーに見えるよう、Upload/Mix両タブに表示する。
@@ -2936,6 +2951,7 @@ document.getElementById('vocalReverbAuto').addEventListener('change', updateMixC
 document.getElementById('vocalThickenDelay').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalReverbTailGate').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalClipRepair').addEventListener('change', updateMixChainDisplay);
+document.getElementById('vocalPlosive').addEventListener('change', updateMixChainDisplay);
 
 // 「標準に戻す」: D40で専用関数化。
 // D39では複数のchange/inputイベントへ依存していたため、環境によっては
@@ -2945,7 +2961,7 @@ const VM_DEFAULT_UI_SETTINGS = Object.freeze({
   mixPreset:'natural', vocalDistance:'natural',
   vocalAirEnhance:false, vocalBreathControl:false, vocalSectionBalance:false, vocalDucking:false,
   vocalMultiband:false, vocalParallelComp:false, vocalRecordingSource:false, vocalReverbAuto:true,
-  vocalThickenDelay:false, vocalReverbTailGate:false, vocalClipRepair:false,
+  vocalThickenDelay:false, vocalReverbTailGate:false, vocalClipRepair:false, vocalPlosive:'standard',
   harmonyPreset:'natural', instTreatment:'natural',
   fxTarget:'vocal', fxReverbMix:'0.2', fxReverbDecay:'1.2', fxReverbType:'plate',
   fxDoublerOn:false, fxDoublerDepth:'0.4', fxDriveOn:false, fxDriveAmount:'0.12', fxDriveCharacter:'asymmetric'
@@ -3090,7 +3106,7 @@ document.getElementById('btnRenderMix').addEventListener('click', withRenderGuar
     const vocalR = state.vocalBuffer.numberOfChannels > 1 ? state.vocalBuffer.getChannelData(1) : vocalL;
     let prepDone = 0;
     const prepSteps = Math.max(1, state.chain.filter((s) =>
-      ['inputLevel','gainRider','sibilanceAwareExciter','clipRepair','reverbTailGate','expander','clickReduction','dynamicEQ','breathControl'].includes(s.name)
+      ['inputLevel','gainRider','sibilanceAwareExciter','clipRepair','reverbTailGate','expander','clickReduction','dynamicEQ','breathControl','plosiveRepair'].includes(s.name)
     ).length);
     state.mixedBuffer = await renderMixVocal(vocalL, vocalR, sr, state.chain, mixPlan, () => {
       prepDone++;
@@ -4330,7 +4346,7 @@ updateUploadPresetDetail();
 const VM_MIX_INVALIDATE_IDS = Object.freeze([
   'mixPreset','vocalDistance','vocalAirEnhance','vocalSectionBalance','vocalBreathControl','vocalDucking',
   'vocalMultiband','vocalParallelComp','vocalRecordingSource','vocalReverbAuto','vocalThickenDelay',
-  'vocalReverbTailGate','vocalClipRepair','instTreatment'
+  'vocalReverbTailGate','vocalClipRepair','vocalPlosive','instTreatment'
 ]);
 for (const id of VM_MIX_INVALIDATE_IDS) {
   const el=document.getElementById(id);
@@ -5878,7 +5894,7 @@ const VM_PREFS_KEY='aivocalmix.v80.uiPrefs.v1';
 const VM_PREF_IDS=Object.freeze([
   'mixPreset','vocalDistance','vocalAirEnhance','vocalBreathControl','vocalSectionBalance',
   'vocalDucking','vocalMultiband','vocalParallelComp','vocalRecordingSource','vocalReverbAuto',
-  'vocalThickenDelay','vocalReverbTailGate','vocalClipRepair','harmonyPreset','instTreatment',
+  'vocalThickenDelay','vocalReverbTailGate','vocalClipRepair','vocalPlosive','harmonyPreset','instTreatment',
   'fxTarget','fxReverbMix','fxReverbDecay','fxReverbType','fxDelayTime','fxDelayFeedback','fxDelayMix',
   'fxDoublerOn','fxDoublerDepth','fxDriveOn','fxDriveAmount','fxDriveCharacter',
   'refMatchAmount','exportBitDepth','exportSampleRate','exportFinishMode'
@@ -5967,23 +5983,23 @@ setInterval(() => {
 }, 1000);
 </script>
 
-<script src="./src/pwa/lifecycle.js?v=v107l-d504-three-steps"></script>
-<script src="./src/pwa/install-prompt.js?v=v107l-d504-three-steps"></script>
+<script src="./src/pwa/lifecycle.js?v=v107m-d505-plosive"></script>
+<script src="./src/pwa/install-prompt.js?v=v107m-d505-plosive"></script>
 
 
 
-<script src="./src/audio/context-lifecycle.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/context-lifecycle.js?v=v107m-d505-plosive"></script>
 
 
 
-<script src="./src/ui/page-lifecycle.js?v=v107l-d504-three-steps"></script>
+<script src="./src/ui/page-lifecycle.js?v=v107m-d505-plosive"></script>
 
-<script src="./src/ui/viewport-keyboard.js?v=v107l-d504-three-steps"></script>
+<script src="./src/ui/viewport-keyboard.js?v=v107m-d505-plosive"></script>
 
-<script src="./src/pwa/mobile-resilience.js?v=v107l-d504-three-steps"></script>
+<script src="./src/pwa/mobile-resilience.js?v=v107m-d505-plosive"></script>
 
 
-<script src="./src/audio/export-memory-preflight.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/export-memory-preflight.js?v=v107m-d505-plosive"></script>
 
 </body>
 </html>

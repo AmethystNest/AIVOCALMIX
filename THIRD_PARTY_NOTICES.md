@@ -25,3 +25,4 @@ The fonts are requested from Google Fonts by `index.html`; when offline or block
 
 - **ITU-R BS.1770 / EBU R 128 and EBU Tech 3341**: K-weighting filter design, gating and loudness test signals. The K-weighting constants in `src/audio/loudness.js` are the standard design values, which libebur128 (MIT) also uses.
 - **Matchering** (GPL-3.0): the ideas behind reference matching v2 (loudest sections, Mid/Side, smoothed spectral difference). `src/reference/reference-match-v2.js` was written independently and contains no Matchering code.
+- **Plosive repair** (`src/dsp/plosive.js`): band-split detection and repair of low-frequency pops, a general technique used by de-plosive processors. Built from published methods only: the Linkwitz-Riley crossover (S. Linkwitz, R. Riley, 1976), biquad formulas from R. Bristow-Johnson's Audio EQ Cookbook, and forward-backward (zero-phase) filtering. No third-party code.

@@ -11,7 +11,7 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const spectrum = read('src/analysis/spectrum-core.js');
 const dbfsSrc = spectrum.match(/function dbfs\(linear\)[^\n]*\n/)[0];
-const files = ['src/dsp/sample-dsp.js', 'src/dsp/cooperative-dsp.js', 'src/render/vocal-render.js', 'src/dsp/inplace-preprocess.js'].map(read).join('\n');
+const files = ['src/dsp/sample-dsp.js', 'src/dsp/cooperative-dsp.js', 'src/render/vocal-render.js', 'src/dsp/plosive.js', 'src/dsp/inplace-preprocess.js'].map(read).join('\n');
 
 function load(withWasm) {
   const ctx = {
@@ -27,7 +27,7 @@ function load(withWasm) {
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 // A test vocal with phrases, quiet tails, breaths (noisy, -25 dB), sibilant
-// bursts, clicks, a resonance and clipped runs (some right after another).
+// bursts, mic pops, clicks, a resonance and clipped runs (some right after another).
 function vocal(n, sr, seed, gain) {
   const r = rng(seed);
   const x = new Float32Array(n);
@@ -47,6 +47,14 @@ function vocal(n, sr, seed, gain) {
       v = 0.002 * (r() * 2 - 1);
     }
     x[i] = gain * v;
+  }
+  // mic pops (D505) at each phrase start: 45 + 80 Hz bursts, 50 ms
+  for (let t0 = 0.01; t0 < n / sr - 0.06; t0 += 2.3) {
+    const i0 = Math.round(t0 * sr), len = Math.round(0.05 * sr);
+    for (let k = 0; k < len; k++) {
+      const t = k / sr;
+      x[i0 + k] += gain * 0.5 * Math.sin(Math.PI * k / len) ** 2 * (Math.sin(2 * Math.PI * 45 * t) + 0.5 * Math.sin(2 * Math.PI * 80 * t + 1)) * Math.exp(-t / 0.03);
+    }
   }
   // clicks
   for (let c = 0; c < 40; c++) {
@@ -78,6 +86,7 @@ const STEPS = {
   deEsser: { name: 'deEsser', params: { freqHz: 6500, thresholdDb: -26, ratio: 4 } },
   compressor: { name: 'compressor', params: { thresholdDb: -20, ratio: 3, attackMs: 8, releaseMs: 120 } },
   breathControl: { name: 'breathControl', params: { tooLoudDb: -32, reduceTo: 0.45 } },
+  plosiveRepair: { name: 'plosiveRepair', params: { mode: 'strong' } },
 };
 const clone = (s) => ({ name: s.name, params: Object.assign({}, s.params) });
 

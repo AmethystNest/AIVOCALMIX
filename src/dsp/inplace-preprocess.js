@@ -560,6 +560,8 @@ async function applyPreProcessingStepsInPlace(left, right, sr, chain, onStepProg
       await vmExpanderInPlace(left, right, sr, step.params.thresholdDb, step.params.ratio, step.params.attackMs, step.params.releaseMs);
     } else if (step.name === 'clickReduction') {
       await vmClickReductionInPlace(left, right, sr);
+    } else if (step.name === 'plosiveRepair') {
+      await vmPlosiveRepairInPlace(left, right, sr, step.params);
     } else if (step.name === 'dynamicEQ') {
       await vmDynamicEqInPlace(left, right, sr, step.params.freqHz, step.params.q, step.params.thresholdRatio, step.params.maxCutDb);
     } else if (step.name === 'deEsser') {

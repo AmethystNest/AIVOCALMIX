@@ -39,6 +39,11 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         else v = 0.002 * (r() * 2 - 1);
         x[i] = gain * v;
       }
+      // mic pops at phrase starts (D505)
+      for (let t0 = 0.01; t0 < seconds - 0.06; t0 += 2.3) {
+        const i0 = Math.round(t0 * sr), len = Math.round(0.05 * sr);
+        for (let k = 0; k < len; k++) { const t = k / sr; x[i0 + k] += gain * 0.5 * Math.sin(Math.PI * k / len) ** 2 * (Math.sin(2 * Math.PI * 45 * t) + 0.5 * Math.sin(2 * Math.PI * 80 * t + 1)) * Math.exp(-t / 0.03); }
+      }
       for (let c = 0; c < 30; c++) { const i = Math.floor(r() * (n - 10)) + 5; x[i] += (r() < 0.5 ? -1 : 1) * 0.7; }
       for (let c = 0; c < 20; c++) {
         let i = Math.floor(r() * (n - 300)) + 10;
@@ -52,6 +57,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
     }
     const prep = [
       { name: 'clipRepair', params: { threshold: 0.985, minRun: 3, maxRunSamples: 220 } },
+      { name: 'plosiveRepair', params: { mode: 'standard' } },
       { name: 'reverbTailGate', params: { thresholdDropDb: 14, reduceTo: 0.35, attackMs: 3, releaseMs: 120 } },
       { name: 'expander', params: { thresholdDb: -45, ratio: 1.6, attackMs: 3, releaseMs: 80 } },
       { name: 'clickReduction', params: {} },

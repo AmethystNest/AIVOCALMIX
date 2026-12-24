@@ -31,7 +31,7 @@ const ctx = {
 ctx.globalThis = ctx;
 vm.createContext(ctx);
 vm.runInContext(['src/dsp/sample-dsp.js', 'src/dsp/cooperative-dsp.js', 'src/render/vocal-render.js',
-  'src/dsp/inplace-preprocess.js', 'src/dsp/dc-block.js', 'src/render/mix-ordered.js'].map(read).join('\n') +
+  'src/dsp/plosive.js', 'src/dsp/inplace-preprocess.js', 'src/dsp/dc-block.js', 'src/render/mix-ordered.js'].map(read).join('\n') +
   '\nthis.api = { vmOrderedMixPlan, vmRenderMixVocalOrdered, vmPrecisionCompressorApplied };', ctx);
 const api = ctx.api;
 

@@ -36,7 +36,7 @@
 // globalThis.VM_LEGACY_MIX_ORDER = true keeps the old two-pass order
 // (comparison measurements).
 
-const VM_ORDERED_SAMPLE_STEPS = new Set(['inputLevel', 'gainRider', 'expander', 'clickReduction', 'breathControl', 'dynamicEQ', 'reverbTailGate', 'clipRepair', 'sibilanceAwareExciter', 'noiseReduction']);
+const VM_ORDERED_SAMPLE_STEPS = new Set(['inputLevel', 'gainRider', 'expander', 'clickReduction', 'breathControl', 'dynamicEQ', 'reverbTailGate', 'clipRepair', 'sibilanceAwareExciter', 'noiseReduction', 'plosiveRepair']);
 const VM_ORDERED_IGNORED_STEPS = new Set(['ducking', 'sectionBalance']); // applied to the instrumental / at the final combine
 // Graph steps the app runs itself here: the browser renders them differently
 // when a render starts part-way through the song (the split Mix's seams then

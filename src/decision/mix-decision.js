@@ -94,6 +94,9 @@ const DEFAULT_MIX_RULES = {
   // 録った歌は強くかかる)。歌っている部分の音量(解析のactiveRmsDb)を
   // referenceDbへ合わせてから処理し、リミッターの直前で同じ量だけ戻す。
   gainStaging: { enabled: true, referenceDb: -20, maxGainDb: 18 },
+  // D505: 吹かれ(マイクに息が当たった低い破裂音)を見つけた所だけ低域を下げる。
+  // mode: 'off' / 'light' / 'standard' / 'strong'(src/dsp/plosive.js)。
+  plosiveRepair: { mode: 'standard' },
   // 「透明感」トグル(主に女性ボーカル向け)。息づかいの自然な空気感を残しつつ
   // 超高域(10kHz以上)にきらめきを加え、中低域の こもりを軽く整理して抜け感を出す。
   // MIXパターン・距離感とは独立した第3の軸として、どの組み合わせにも重ねられる。
@@ -418,6 +421,14 @@ function decideChain(analysis, rel, rules) {
       steps.push({ name: 'inputLevel', params: { gainDb: stageGainDb },
         reason: `歌っている部分の音量(${analysis.activeRmsDb.toFixed(1)}dBFS)を基準の${gs.referenceDb}dBFSに合わせてから処理(コンプ等の効き方が録音の音量に左右されないように。最後に同じ量だけ戻す)` });
     }
+  }
+  // 吹かれ対策(D505)。音量の基準合わせの後、コンプ等が吹かれに反応する前。
+  // 吹かれが見つからなければ音は1サンプルも変わらない。
+  const pr = r.plosiveRepair;
+  if (pr && pr.mode && pr.mode !== 'off') {
+    const label = { light: '弱め', standard: '標準', strong: '強め' }[pr.mode] || pr.mode;
+    steps.push({ name: 'plosiveRepair', params: { mode: pr.mode },
+      reason: `吹かれ(マイクに息が当たった低い破裂音)を見つけた所だけ、低い音を下げる(${label}。吹かれのない所は変えない)` });
   }
   // 残響ゲート(トグルON時のみ、常に一番最初に実行)。アップロードされた
   // 音源に既に含まれるリバーブの尻尾を、後続の処理(新しいリバーブを
