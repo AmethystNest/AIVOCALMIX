@@ -16,7 +16,7 @@
 
 // Names of chain steps the browser graph does not render (applied earlier
 // as sample processing, or not part of the vocal at all).
-const VM_GRAPH_SKIPPED_STEPS = new Set(['gainRider', 'expander', 'clickReduction', 'breathControl', 'dynamicEQ', 'sectionBalance', 'reverbTailGate', 'clipRepair', 'sibilanceAwareExciter', 'ducking']);
+const VM_GRAPH_SKIPPED_STEPS = new Set(['noiseReduction', 'gainRider', 'expander', 'clickReduction', 'breathControl', 'dynamicEQ', 'sectionBalance', 'reverbTailGate', 'clipRepair', 'sibilanceAwareExciter', 'ducking']);
 
 // Biquad steps the app can run itself, with the Web Audio formulas.
 const VM_APP_FILTER_STEPS = new Set(['dcBlock', 'highpass', 'lowpass', 'peakingEq']);

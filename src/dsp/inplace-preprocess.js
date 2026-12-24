@@ -544,7 +544,9 @@ async function vmBreathControlInPlace(left, right, sr, opts) {
 // the error goes to the caller, which starts over on the usual path.
 async function applyPreProcessingStepsInPlace(left, right, sr, chain, onStepProgress) {
   for (const step of chain) {
-    if (step.name === 'gainRider') {
+    if (step.name === 'noiseReduction') {
+      step.result = await vmNoiseReductionInPlace(left, right, sr, step.params);
+    } else if (step.name === 'gainRider') {
       await vmGainRiderInPlace(left, right, sr, step.params);
     } else if (step.name === 'sibilanceAwareExciter') {
       await vmSibilanceExciterInPlace(left, right, sr, step.params);

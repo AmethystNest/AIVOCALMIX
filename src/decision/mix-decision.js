@@ -47,6 +47,10 @@ const DEFAULT_MIX_RULES = {
   // 残響ゲート。デフォルト無効。有効時は「アップロード音源に既に含まれる
   // リバーブの尻尾」を軽減してから、後続処理(新しいリバーブ等)に渡す。
   reverbTailGate: { enabled: false, thresholdDropDb: 14, reduceTo: 0.35, attackMs: 3, releaseMs: 120 },
+  // D498: 背景ノイズ(部屋・PCファン・マイクのサー音などの定常ノイズ)の軽減。
+  // デフォルト無効。最大12dBまで下げるだけで完全には消さない
+  // (仕様はsrc/dsp/noise-reduction.js)。
+  noiseReduction: { enabled: false, reduceDb: 12 },
   // クリップ修復。録音時点で潰れた波形を推定で埋め直し、ガビガビした歪みを軽減する。
   // 完全復元ではないため、デフォルトは無効(UIのトグルで有効化)。
   clipRepair: { enabled: false, threshold: 0.985, minRun: 3, maxRunSamples: 220 },
@@ -297,7 +301,7 @@ const DISTANCE_PRESETS = {
   },
 };
 
-function getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalanceOn, breathControlOn, duckingOn, multibandOn, parallelCompOn, recordingSourceOn, reverbAutoOn, thickenDelayOn, reverbTailGateOn, clipRepairOn) {
+function getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalanceOn, breathControlOn, duckingOn, multibandOn, parallelCompOn, recordingSourceOn, reverbAutoOn, thickenDelayOn, reverbTailGateOn, clipRepairOn, noiseReductionOn) {
   const preset = MIX_PRESETS[presetKey] || MIX_PRESETS.natural;
   let rules = deepMerge(DEFAULT_MIX_RULES, preset.patch);
   const distance = DISTANCE_PRESETS[distanceKey];
@@ -312,6 +316,7 @@ function getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalan
   if (thickenDelayOn) rules = deepMerge(rules, { thickenDelay: { enabled: true } });
   if (reverbTailGateOn) rules = deepMerge(rules, { reverbTailGate: { enabled: true } });
   if (clipRepairOn) rules = deepMerge(rules, { clipRepair: { enabled: true } });
+  if (noiseReductionOn) rules = deepMerge(rules, { noiseReduction: { enabled: true } });
   if (recordingSourceOn) {
     // スマホ/イヤホンマイクは自己ノイズ・ハンドリングノイズ・ブレスが
     // 目立ちやすいため、既存の解析駆動ロジックのしきい値を下げて
@@ -401,6 +406,12 @@ function decideChain(analysis, rel, rules) {
   if (r.clipRepair && r.clipRepair.enabled) {
     steps.push({ name: 'clipRepair', params: r.clipRepair,
       reason: '録音時に波形の頭が潰れた箇所(クリップ)を推定で埋め直し、ガビガビした歪みを軽減(完全復元ではありません)' });
+  }
+  // 背景ノイズの軽減(トグルON時のみ)。クリップ修復の後、他の処理より前に
+  // 行う(後段のコンプやエキサイターでノイズが持ち上がる前に下げておく)。
+  if (r.noiseReduction && r.noiseReduction.enabled) {
+    steps.push({ name: 'noiseReduction', params: { reduceDb: r.noiseReduction.reduceDb },
+      reason: `歌っていない部分から部屋やマイクの定常ノイズを学習し、声より小さい成分だけを最大${r.noiseReduction.reduceDb}dB下げる(完全除去ではなく軽減。静かな録音では何もしません)` });
   }
   // 残響ゲート(トグルON時のみ、常に一番最初に実行)。アップロードされた
   // 音源に既に含まれるリバーブの尻尾を、後続の処理(新しいリバーブを

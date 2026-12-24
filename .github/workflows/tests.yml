@@ -74,6 +74,8 @@ jobs:
         run: node tests/smoke.cjs
       - name: Source replacement
         run: node tests/source-replacement-browser.cjs
+      - name: Noise reduction toggle (Mix with it off and on)
+        run: node tests/noise-reduction-browser.cjs
       - name: Loudness and true peak reference
         run: node tests/loudness-reference-regression.cjs
       - name: Reference matching v2 evaluation
