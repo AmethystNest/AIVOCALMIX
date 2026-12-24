@@ -88,6 +88,12 @@ const DEFAULT_MIX_RULES = {
     freqHz: 9000, q: 1.2, thresholdRatio: 0.16, maxCutDb: 5,
   },
   limiterCeilingDb: -0.3,
+  // D499: 音量の基準合わせ。コンプ・エキスパンダー・ゲインライダー・ブレス処理・
+  // サチュレーション等は「何dBFSで効き始めるか」が固定値のため、以前は録音の
+  // 音量で効き方が大きく変わっていた(小さく録った歌はほぼ圧縮されず、大きく
+  // 録った歌は強くかかる)。歌っている部分の音量(解析のactiveRmsDb)を
+  // referenceDbへ合わせてから処理し、リミッターの直前で同じ量だけ戻す。
+  gainStaging: { enabled: true, referenceDb: -20, maxGainDb: 18 },
   // 「透明感」トグル(主に女性ボーカル向け)。息づかいの自然な空気感を残しつつ
   // 超高域(10kHz以上)にきらめきを加え、中低域の こもりを軽く整理して抜け感を出す。
   // MIXパターン・距離感とは独立した第3の軸として、どの組み合わせにも重ねられる。
@@ -402,6 +408,17 @@ function decideChain(analysis, rel, rules) {
     steps.push({ name: 'clipRepair', params: r.clipRepair,
       reason: '録音時に波形の頭が潰れた箇所(クリップ)を推定で埋め直し、ガビガビした歪みを軽減(完全復元ではありません)' });
   }
+  // 音量の基準合わせ(D499)。クリップ修復の後、音量で効き方が変わる処理より前。
+  const gs = r.gainStaging;
+  let stageGainDb = 0;
+  if (gs && gs.enabled && Number.isFinite(analysis.activeRmsDb)) {
+    const g = Math.max(-gs.maxGainDb, Math.min(gs.maxGainDb, gs.referenceDb - analysis.activeRmsDb));
+    if (Math.abs(g) >= 0.1) {
+      stageGainDb = Math.round(g * 100) / 100;
+      steps.push({ name: 'inputLevel', params: { gainDb: stageGainDb },
+        reason: `歌っている部分の音量(${analysis.activeRmsDb.toFixed(1)}dBFS)を基準の${gs.referenceDb}dBFSに合わせてから処理(コンプ等の効き方が録音の音量に左右されないように。最後に同じ量だけ戻す)` });
+    }
+  }
   // 残響ゲート(トグルON時のみ、常に一番最初に実行)。アップロードされた
   // 音源に既に含まれるリバーブの尻尾を、後続の処理(新しいリバーブを
   // かける等)より前に軽減しておく。完全な除去ではなく「軽減」であることに
@@ -496,7 +513,7 @@ function decideChain(analysis, rel, rules) {
     dynamicsStrategy = 'gainRiding';
     const boost = Math.min(3.5, 1.4 + quietInstability * 2.2);
     steps.push({ name: 'gainRider',
-      params: { targetDb: -20, gateDb: Math.max(-48, (analysis.noiseFloorDb || -55) + 6), maxBoostDb: boost },
+      params: { targetDb: -20, gateDb: Math.max(-48, (analysis.noiseFloorDb || -55) + stageGainDb + 6), maxBoostDb: boost },
       reason: `小音量部だけが沈んでいるためGain Ridingを選択(沈み${quietInstability.toFixed(2)} / ピーク${peakInstability.toFixed(2)})。大きい声を潰さず小さいフレーズだけ最大${boost.toFixed(1)}dB補助` });
   } else if (quietInstability > 0.52 && (peakInstability > 0.42 || crestNeed > 0.58)) {
     dynamicsStrategy = 'parallel';
@@ -627,6 +644,10 @@ function decideChain(analysis, rel, rules) {
     steps.push({ name: 'stereoWiden', params: { width: r.stereoWidth.width }, reason: 'このMIXパターンではステレオ感を広げて開放的な印象にする' });
   }
 
+  if (stageGainDb) {
+    steps.push({ name: 'outputLevel', params: { gainDb: -stageGainDb },
+      reason: `基準合わせの${stageGainDb > 0 ? '+' : ''}${stageGainDb.toFixed(1)}dBを戻す(音量は元の録音と同じ。歌と伴奏の音量合わせはこの後で行う)` });
+  }
   steps.push({ name: 'limiter', params: { ceilingDb: r.limiterCeilingDb }, reason: 'クリッピング防止(常時)' });
   // v71: 個別の安全上限だけでなく、複数処理が同時に積み重なった時の総量も監視する。
   // 例: dark判定のEQ + 透明感EQ + マイク補正Presence + Exciter が同時に走るケース。

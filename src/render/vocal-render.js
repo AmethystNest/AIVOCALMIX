@@ -5,7 +5,15 @@
 async function applyPreProcessingSteps(samplesL, samplesR, sr, chain, onStepProgress) {
   let outL = samplesL, outR = samplesR;
   for (const step of chain) {
-    if (step.name === 'gainRider') {
+    if (step.name === 'inputLevel') {
+      // D499: one gain for the whole take, before the level-dependent steps.
+      const g = Math.pow(10, step.params.gainDb / 20);
+      const l = new Float32Array(outL.length);
+      for (let i = 0; i < l.length; i++) l[i] = outL[i] * g;
+      let r = l;
+      if (outR !== outL) { r = new Float32Array(outR.length); for (let i = 0; i < r.length; i++) r[i] = outR[i] * g; }
+      outL = l; outR = r;
+    } else if (step.name === 'gainRider') {
       try {
         const ridden = await applyGainRidingStereoCooperative(outL, outR, sr, step.params);
         outL = ridden.left;
@@ -270,7 +278,7 @@ async function renderChainGraph(sr, chain, sourceFrames, totalFrames, fillSource
 
   let node = src;
   for (const step of chain) {
-    if (step.name === 'gainRider' || step.name === 'expander' || step.name === 'clickReduction' || step.name === 'breathControl' || step.name === 'dynamicEQ' || step.name === 'sectionBalance' || step.name === 'reverbTailGate' || step.name === 'clipRepair' || step.name === 'sibilanceAwareExciter') {
+    if (step.name === 'inputLevel' || step.name === 'gainRider' || step.name === 'expander' || step.name === 'clickReduction' || step.name === 'breathControl' || step.name === 'dynamicEQ' || step.name === 'sectionBalance' || step.name === 'reverbTailGate' || step.name === 'clipRepair' || step.name === 'sibilanceAwareExciter') {
       continue; // applyPreProcessingStepsで既に適用済み(サンプル配列への前処理)
     } else if (step.name === 'highpass' || step.name === 'dcBlock') {
       const f = offlineCtx.createBiquadFilter();
@@ -389,7 +397,7 @@ async function renderChainGraph(sr, chain, sourceFrames, totalFrames, fillSource
       node.connect(dryGain); dryGain.connect(sumP);
       node.connect(heavyComp); heavyComp.connect(parallelGain); parallelGain.connect(sumP);
       node = sumP;
-    } else if (step.name === 'gain') {
+    } else if (step.name === 'gain' || step.name === 'outputLevel') {
       const g = offlineCtx.createGain();
       g.gain.value = Math.pow(10, step.params.gainDb / 20);
       node.connect(g); node = g;

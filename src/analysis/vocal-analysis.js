@@ -255,6 +255,7 @@ async function analyze(samples, sr, onProgress) {
   let dynamicRange = 0;
   let noiseFloorDb = -80;
   let quietDropDb = 0, peakSpreadDb = 0, quietInstability = 0, peakInstability = 0;
+  let activeRmsDb = null;
   if (nonZero.length > 4) {
     const pick = (q) => nonZero[Math.min(nonZero.length - 1, Math.max(0, Math.floor(nonZero.length * q)))];
     const p10 = pick(0.10), p25 = pick(0.25), p50 = pick(0.50), p75 = pick(0.75), p95 = pick(0.95);
@@ -264,6 +265,14 @@ async function analyze(samples, sr, onProgress) {
     peakSpreadDb = Math.max(0, dbfs(p95) - dbfs(p75));
     quietInstability = Math.max(0, Math.min(1, (quietDropDb - 2.5) / 7.5));
     peakInstability = Math.max(0, Math.min(1, (peakSpreadDb - 2.0) / 7.0));
+    // D499: level of the sung parts: the mean power of the frames within
+    // 20 dB of the loud end (95th percentile), so pauses, breaths and noise
+    // do not pull it down. The Mix uses it to bring the vocal to a reference
+    // level before its level-dependent steps (src/decision/mix-decision.js).
+    const gate = p95 * 0.1;
+    let e = 0, c = 0;
+    for (let i = nonZero.length - 1; i >= 0 && nonZero[i] >= gate; i--) { e += nonZero[i] * nonZero[i]; c++; }
+    if (c > 0) activeRmsDb = dbfs(Math.sqrt(e / c));
   }
 
   return {
@@ -271,7 +280,7 @@ async function analyze(samples, sr, onProgress) {
     dynamicRangeDb: dynamicRange, quietDropDb, peakSpreadDb, quietInstability, peakInstability,
     spectralCentroidHz: centroid, sibilanceRatio, noiseFloorDb,
     boxyRatio, muddyRatio, harshRatio,
-    distortionRatio,
+    distortionRatio, activeRmsDb,
   };
 }
 
