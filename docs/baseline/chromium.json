@@ -1,6 +1,6 @@
 {
-  "recordedAt": "2026-12-24T12:37:47.781Z",
-  "git": "15d684f",
+  "recordedAt": "2026-12-24T13:21:06.492Z",
+  "git": "b76b959",
   "browser": "chromium 141.0.7390.37 headless",
   "input": {
     "vocal": {
@@ -17,8 +17,8 @@
     }
   },
   "static": {
-    "indexHtmlBytes": 291148,
-    "inlineScriptBytes": 240742,
+    "indexHtmlBytes": 292581,
+    "inlineScriptBytes": 242191,
     "inlineStyleBytes": 0,
     "wasmBase64": [
       {
@@ -86,6 +86,7 @@
       "src/render/fx-render.js": 18444,
       "src/render/harmony-render.js": 16081,
       "src/render/lean-copies.js": 8073,
+      "src/render/mix-ordered.js": 11019,
       "src/render/split-assembly.js": 4941,
       "src/render/split-harmony.js": 17969,
       "src/render/split-mix.js": 20283,
@@ -95,8 +96,8 @@
       "src/ui/progress.js": 5357,
       "src/ui/viewport-keyboard.js": 2213
     },
-    "appShellFiles": 55,
-    "appShellBytes": 2170206
+    "appShellFiles": 56,
+    "appShellBytes": 2182658
   },
   "deterministic": {
     "harmony": true,
@@ -107,156 +108,149 @@
   },
   "run1": {
     "wallMs": {
-      "upload": 727,
-      "analyze": 1211,
-      "mix": 1752,
-      "exportNormal": 1358,
-      "exportYouTube": 2103,
-      "exportPremaster": 1242
+      "upload": 694,
+      "analyze": 1233,
+      "mix": 2992,
+      "exportNormal": 2854,
+      "exportYouTube": 2221,
+      "exportPremaster": 2880
     },
     "stageTimings": [
       {
         "operation": "Analyze",
         "stage": "入力確認",
-        "ms": 0.09999999986030161,
+        "ms": 0.09999999997671694,
         "ok": true,
-        "at": 1798115825850
+        "at": 1798118417630
       },
       {
         "operation": "Analyze",
         "stage": "Vocal解析",
-        "ms": 345,
+        "ms": 351.79999999993015,
         "ok": true,
-        "at": 1798115826195
+        "at": 1798118417982
       },
       {
         "operation": "Analyze",
         "stage": "Vocal×伴奏 相対解析",
-        "ms": 334.79999999981374,
+        "ms": 316.5999999999767,
         "ok": true,
-        "at": 1798115826540
+        "at": 1798118418315
       },
       {
         "operation": "Mix",
         "stage": "入力確認",
-        "ms": 0,
+        "ms": 0.09999999997671694,
         "ok": true,
-        "at": 1798115826892
-      },
-      {
-        "operation": "Mix",
-        "stage": "Vocal前処理",
-        "ms": 351.69999999995343,
-        "ok": true,
-        "at": 1798115827247
+        "at": 1798118420149
       },
       {
         "operation": "Mix",
         "stage": "Vocalチェーン",
-        "ms": 69,
+        "ms": 300.5,
         "ok": true,
-        "at": 1798115827344
+        "at": 1798118420453
       },
       {
         "operation": "Mix",
         "stage": "安全リミッター",
-        "ms": 87.60000000009313,
+        "ms": 51.70000000006985,
         "ok": true,
-        "at": 1798115827432
+        "at": 1798118420505
       },
       {
         "operation": "Mix",
         "stage": "Vocal最終音量",
-        "ms": 93.10000000009313,
+        "ms": 85.79999999993015,
         "ok": true,
-        "at": 1798115827555
+        "at": 1798118420619
       },
       {
         "operation": "Mix",
         "stage": "全ステム合成",
-        "ms": 127.30000000004657,
+        "ms": 101.40000000002328,
         "ok": true,
-        "at": 1798115827711
+        "at": 1798118420774
       },
       {
         "operation": "Mix",
         "stage": "Before生成",
-        "ms": 42.300000000046566,
+        "ms": 37.20000000006985,
         "ok": true,
-        "at": 1798115827773
+        "at": 1798118420828
       },
       {
         "operation": "Export",
         "stage": "MIX再利用の確認",
-        "ms": 8.899999999906868,
+        "ms": 11,
         "ok": true,
-        "at": 1798115828979
+        "at": 1798118423692
       },
       {
         "operation": "Export",
         "stage": "True Peak確認",
-        "ms": 337.39999999990687,
+        "ms": 290.19999999995343,
         "ok": true,
-        "at": 1798115829317
+        "at": 1798118423982
       },
       {
         "operation": "Export",
         "stage": "WAV生成",
-        "ms": 547.1999999999534,
+        "ms": 421.69999999995343,
         "ok": true,
-        "at": 1798115829864
+        "at": 1798118424404
       },
       {
         "operation": "Export YouTube",
         "stage": "フルMIX再合成",
-        "ms": 385.4000000001397,
+        "ms": 528.5,
         "ok": true,
-        "at": 1798115830566
+        "at": 1798118425187
       },
       {
         "operation": "Export YouTube",
         "stage": "YouTubeマスタリング",
-        "ms": 1001.5999999998603,
+        "ms": 996.3000000000466,
         "ok": true,
-        "at": 1798115831568
+        "at": 1798118426184
       },
       {
         "operation": "Export YouTube",
         "stage": "WAV生成",
-        "ms": 403.5,
+        "ms": 448.10000000009313,
         "ok": true,
-        "at": 1798115831971
+        "at": 1798118426632
       },
       {
         "operation": "Export Premaster",
         "stage": "Premaster再合成",
-        "ms": 80.5,
+        "ms": 59.5,
         "ok": true,
-        "at": 1798115832314
+        "at": 1798118428522
       },
       {
         "operation": "Export Premaster",
         "stage": "Sample Rate変換",
-        "ms": 0.09999999986030161,
+        "ms": 0.10000000009313226,
         "ok": true,
-        "at": 1798115832341
+        "at": 1798118428551
       },
       {
         "operation": "Export Premaster",
         "stage": "Fire Litヘッドルーム調整",
-        "ms": 689.5,
+        "ms": 759.4000000000233,
         "ok": true,
-        "at": 1798115833070
+        "at": 1798118429344
       },
       {
         "operation": "Export Premaster",
         "stage": "WAV生成",
-        "ms": 99.5999999998603,
+        "ms": 130.80000000004657,
         "ok": true,
-        "at": 1798115833204
+        "at": 1798118429504
       }
     ],
-    "jsHeapPeakMB": 55.7,
+    "jsHeapPeakMB": 57.5,
     "snapshot": {
       "audioContextSampleRate": 44100,
       "vocalAnalysis": {
@@ -469,25 +463,25 @@
         "sampleRate": 44100,
         "length": 617400,
         "channels": 2,
-        "samplePeakDb": -1.303,
+        "samplePeakDb": -1.305,
         "rmsDb": -15.806
       }
     },
     "exports": {
       "normal": {
         "file": "vocal_mix_final_16bit_44100hz.wav",
-        "sha256": "b8ae8144df3f6c4916dbeb8ca09bb913e76674d8deba3b42b34def67b094d214",
+        "sha256": "adfde06c5e719570fd2034ac3a8a691ab52e8f89f2bf506bbf9256ba1edb0fe2",
         "bytes": 2469644,
         "channels": 2,
         "sampleRate": 44100,
         "bits": 16,
         "frames": 617400,
-        "samplePeakDb": -1.303,
+        "samplePeakDb": -1.305,
         "rmsDb": -15.806
       },
       "youtube": {
         "file": "vocal_mix_youtube_master_16bit_44100hz.wav",
-        "sha256": "e7d8e193f0407b4326fc44ea02ef2dc1c532600128bac18f53c68bfdc6e4a2aa",
+        "sha256": "642b1a93feaf66f6c0e176149c2450d35e13672889141fbfd35c74c8ccb5f97c",
         "bytes": 2469644,
         "channels": 2,
         "sampleRate": 44100,
@@ -498,28 +492,28 @@
       },
       "premaster": {
         "file": "vocal_mix_retsu_premaster_16bit_44100hz.wav",
-        "sha256": "aad70390fce12d07ad24171b462bdb92ec461652f61741df8423fdc0fc621e7b",
+        "sha256": "be94c1a191d4315dec5e2e5c97ff6729695a42d2076fb06d6c7659bac58f7896",
         "bytes": 2469644,
         "channels": 2,
         "sampleRate": 44100,
         "bits": 16,
         "frames": 617400,
         "samplePeakDb": -4.021,
-        "rmsDb": -18.524
+        "rmsDb": -18.522
       }
     },
     "errors": []
   },
   "run2Timing": {
     "wallMs": {
-      "upload": 578,
-      "analyze": 1058,
-      "mix": 1843,
-      "exportNormal": 1378,
-      "exportYouTube": 1995,
-      "exportPremaster": 1307
+      "upload": 533,
+      "analyze": 1158,
+      "mix": 2983,
+      "exportNormal": 1484,
+      "exportYouTube": 2193,
+      "exportPremaster": 1289
     },
-    "jsHeapPeakMB": 53.5
+    "jsHeapPeakMB": 49.5
   },
   "harmony": {
     "input": {
@@ -530,163 +524,156 @@
     },
     "run1": {
       "wallMs": {
-        "upload": 1030,
-        "analyze": 950,
-        "mix": 4028,
-        "exportNormal": 1606,
-        "exportYouTube": 2456,
-        "exportPremaster": 1534
+        "upload": 971,
+        "analyze": 979,
+        "mix": 3740,
+        "exportNormal": 1610,
+        "exportYouTube": 2518,
+        "exportPremaster": 1437
       },
       "stageTimings": [
         {
           "operation": "Analyze",
           "stage": "入力確認",
-          "ms": 0.09999999986030161,
+          "ms": 0.09999999997671694,
           "ok": true,
-          "at": 1798115844543
+          "at": 1798118442323
         },
         {
           "operation": "Analyze",
           "stage": "Vocal解析",
-          "ms": 366,
+          "ms": 365.5999999999767,
           "ok": true,
-          "at": 1798115844909
+          "at": 1798118442688
         },
         {
           "operation": "Analyze",
           "stage": "Vocal×伴奏 相対解析",
-          "ms": 312.60000000009313,
+          "ms": 337.39999999990687,
           "ok": true,
-          "at": 1798115845239
+          "at": 1798118443046
         },
         {
           "operation": "Mix",
           "stage": "入力確認",
-          "ms": 0,
+          "ms": 0.10000000009313226,
           "ok": true,
-          "at": 1798115847101
-        },
-        {
-          "operation": "Mix",
-          "stage": "Vocal前処理",
-          "ms": 344.39999999990687,
-          "ok": true,
-          "at": 1798115847448
+          "at": 1798118444931
         },
         {
           "operation": "Mix",
           "stage": "Vocalチェーン",
-          "ms": 73.30000000004657,
+          "ms": 275.5999999999767,
           "ok": true,
-          "at": 1798115847541
+          "at": 1798118445209
         },
         {
           "operation": "Mix",
           "stage": "安全リミッター",
-          "ms": 51.300000000046566,
+          "ms": 45.20000000006985,
           "ok": true,
-          "at": 1798115847592
+          "at": 1798118445255
         },
         {
           "operation": "Mix",
           "stage": "Vocal最終音量",
-          "ms": 80.19999999995343,
+          "ms": 70.79999999993015,
           "ok": true,
-          "at": 1798115847698
+          "at": 1798118445350
         },
         {
           "operation": "Mix",
           "stage": "Harmony処理",
-          "ms": 791.2000000001863,
+          "ms": 761.0999999999767,
           "ok": true,
-          "at": 1798115848514
+          "at": 1798118446133
         },
         {
           "operation": "Mix",
           "stage": "全ステム合成",
-          "ms": 181.29999999981374,
+          "ms": 143.90000000002328,
           "ok": true,
-          "at": 1798115848719
+          "at": 1798118446301
         },
         {
           "operation": "Mix",
           "stage": "Before生成",
-          "ms": 45.199999999953434,
+          "ms": 44.59999999997672,
           "ok": true,
-          "at": 1798115848771
+          "at": 1798118446353
         },
         {
           "operation": "Export",
           "stage": "MIX再利用の確認",
-          "ms": 15.400000000139698,
+          "ms": 18.099999999976717,
           "ok": true,
-          "at": 1798115849919
+          "at": 1798118447527
         },
         {
           "operation": "Export",
           "stage": "True Peak確認",
-          "ms": 779.6999999999534,
+          "ms": 711.5999999999767,
           "ok": true,
-          "at": 1798115850699
+          "at": 1798118448239
         },
         {
           "operation": "Export",
           "stage": "WAV生成",
-          "ms": 418.60000000009313,
+          "ms": 467.5999999999767,
           "ok": true,
-          "at": 1798115851118
+          "at": 1798118448707
         },
         {
           "operation": "Export YouTube",
           "stage": "フルMIX再合成",
-          "ms": 700,
+          "ms": 788.0999999999767,
           "ok": true,
-          "at": 1798115852087
+          "at": 1798118449796
         },
         {
           "operation": "Export YouTube",
           "stage": "YouTubeマスタリング",
-          "ms": 947.1999999999534,
+          "ms": 924.2000000000698,
           "ok": true,
-          "at": 1798115853034
+          "at": 1798118450721
         },
         {
           "operation": "Export YouTube",
           "stage": "WAV生成",
-          "ms": 541.7000000001863,
+          "ms": 511.80000000004657,
           "ok": true,
-          "at": 1798115853576
+          "at": 1798118451233
         },
         {
           "operation": "Export Premaster",
           "stage": "Premaster再合成",
-          "ms": 110.30000000004657,
+          "ms": 98.59999999997672,
           "ok": true,
-          "at": 1798115853993
+          "at": 1798118451686
         },
         {
           "operation": "Export Premaster",
           "stage": "Sample Rate変換",
-          "ms": 0.10000000009313226,
+          "ms": 2,
           "ok": true,
-          "at": 1798115854007
+          "at": 1798118451725
         },
         {
           "operation": "Export Premaster",
           "stage": "Fire Litヘッドルーム調整",
-          "ms": 851.5,
+          "ms": 647.5,
           "ok": true,
-          "at": 1798115854893
+          "at": 1798118452446
         },
         {
           "operation": "Export Premaster",
           "stage": "WAV生成",
-          "ms": 185.5,
+          "ms": 177.79999999993015,
           "ok": true,
-          "at": 1798115855108
+          "at": 1798118452662
         }
       ],
-      "jsHeapPeakMB": 73.2,
+      "jsHeapPeakMB": 79.5,
       "snapshot": {
         "audioContextSampleRate": 44100,
         "vocalAnalysis": {
@@ -980,7 +967,7 @@
       "exports": {
         "normal": {
           "file": "vocal_mix_final_16bit_44100hz.wav",
-          "sha256": "005ec8c55a8ce11a35cdecc92368692368bd126b92d68a86797c4f8814e0e62e",
+          "sha256": "d29856f5ab85bdf36b08d8626c7be998d0a845fd14d3452d8bc2340910ebbc26",
           "bytes": 2469644,
           "channels": 2,
           "sampleRate": 44100,
@@ -991,7 +978,7 @@
         },
         "youtube": {
           "file": "vocal_mix_youtube_master_16bit_44100hz.wav",
-          "sha256": "efc0a10e48ce035ed46ba7bbacf7c9d1312539d2c58f673eba94a35b1ce65f72",
+          "sha256": "cfd5add8fe9a661c051734827700d2b369f8b3e2e9050e7f65732d9e1404ba50",
           "bytes": 2469644,
           "channels": 2,
           "sampleRate": 44100,
@@ -1002,14 +989,14 @@
         },
         "premaster": {
           "file": "vocal_mix_retsu_premaster_16bit_44100hz.wav",
-          "sha256": "06dfabfa827cf3480ab8c13f33ee50773d9af4a14ca7fccd860a7b7e185eb038",
+          "sha256": "4ad2c226ee11d0b7e7a4783740fc504c929c6b455f4c809e2f84c102f05e2bce",
           "bytes": 2469644,
           "channels": 2,
           "sampleRate": 44100,
           "bits": 16,
           "frames": 617400,
           "samplePeakDb": -4.038,
-          "rmsDb": -18.247
+          "rmsDb": -18.26
         }
       },
       "errors": []
