@@ -87,13 +87,13 @@ function inst() {
         return { inChain: !!step, result: step ? step.result : null, sungDb: sung / k, pauseDb: pause / k };
       }, { SR, SEC });
     }
+    console.log(JSON.stringify(results));
     assert.equal(results.off.inChain, false);
     assert.equal(results.on.inChain, true);
     assert.equal(results.on.result && results.on.result.applied, true, `noise reduction did not act: ${JSON.stringify(results.on.result)}`);
     const offGap = results.off.sungDb - results.off.pauseDb, onGap = results.on.sungDb - results.on.pauseDb;
     assert.ok(onGap > offGap + 5, `pauses against the singing: off ${offGap.toFixed(1)} dB, on ${onGap.toFixed(1)} dB`);
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify(results));
     console.log(`noise reduction browser PASS (${process.env.VM_BROWSER || 'chromium'}): pauses ${offGap.toFixed(1)} dB below the singing with it off, ${onGap.toFixed(1)} dB with it on`);
   } finally {
     await browser.close();
