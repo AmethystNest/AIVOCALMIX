@@ -578,11 +578,26 @@ function decideChain(analysis, rel, rules) {
 
   const rv = r.reverbForDrySource;
   if (r.reverbAutoEnabled) {
-    if (r.shortDelay.enabled && analysis.dynamicRangeDb < r.shortDelay.dynamicRangeLowThresholdDb) {
+    // D502: whether the take is dry comes from how its phrase ends die away
+    // (analysis.tailRt60Sec) when that could be measured; the dynamic range
+    // is only the fallback. Each pattern's dynamic range threshold, which
+    // says how readily it adds space, maps to the longest decay still
+    // counted as dry: 0.26 s for the most reluctant, up to 0.75 s.
+    const tailRt = analysis.tailRt60Sec;
+    const dryBy = (thresholdDb) => {
+      if (tailRt == null || !Number.isFinite(tailRt)) {
+        return { dry: analysis.dynamicRangeDb < thresholdDb, why: `DR ${analysis.dynamicRangeDb.toFixed(1)}dB` };
+      }
+      const limit = Math.min(0.75, Math.max(0.25, 0.25 + thresholdDb * 0.025));
+      return { dry: tailRt < limit, why: `語尾の残響 約${tailRt.toFixed(2)}秒` };
+    };
+    const forDelay = r.shortDelay.enabled ? dryBy(r.shortDelay.dynamicRangeLowThresholdDb) : null;
+    const forReverb = dryBy(rv.dynamicRangeLowThresholdDb);
+    if (forDelay && forDelay.dry) {
       steps.push({ name: 'shortDelay', params: r.shortDelay,
-        reason: `ドライすぎる(DR ${analysis.dynamicRangeDb.toFixed(1)}dB)ため短いスラップディレイで奥行きを出す(このパターンではリバーブより自然な質感を優先)` });
-    } else if (analysis.dynamicRangeDb < rv.dynamicRangeLowThresholdDb) {
-      steps.push({ name: 'reverb', params: rv.reverb, reason: `ドライすぎる(DR ${analysis.dynamicRangeDb.toFixed(1)}dB)ため短いリバーブで馴染ませる(Room+Plate並列送り+濁り除去EQ)` });
+        reason: `ドライすぎる(${forDelay.why})ため短いスラップディレイで奥行きを出す(このパターンではリバーブより自然な質感を優先)` });
+    } else if (forReverb.dry) {
+      steps.push({ name: 'reverb', params: rv.reverb, reason: `ドライすぎる(${forReverb.why})ため短いリバーブで馴染ませる(Room+Plate並列送り+濁り除去EQ)` });
     }
   }
 

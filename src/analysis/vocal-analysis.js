@@ -274,6 +274,7 @@ async function analyze(samples, sr, onProgress) {
     for (let i = nonZero.length - 1; i >= 0 && nonZero[i] >= gate; i--) { e += nonZero[i] * nonZero[i]; c++; }
     if (c > 0) activeRmsDb = dbfs(Math.sqrt(e / c));
   }
+  const tail = vmMeasurePhraseTailRt60(samples, sr, activeRmsDb, noiseFloorDb);
 
   return {
     peakDbfs: dbfs(peak), rmsDbfs: dbfs(rms), crestFactorDb: crest,
@@ -281,7 +282,69 @@ async function analyze(samples, sr, onProgress) {
     spectralCentroidHz: centroid, sibilanceRatio, noiseFloorDb,
     boxyRatio, muddyRatio, harshRatio,
     distortionRatio, activeRmsDb,
+    tailRt60Sec: tail.rt60Sec, tailEnds: tail.ends,
   };
+}
+
+// D502: how reverberant the take already is, from how its phrase ends die
+// away. The level is followed in 5 ms blocks; at the end of each sung
+// stretch (at least 200 ms near the sung level, then a block 6 dB below it)
+// the decay is timed from 20 dB below the sung level down to 35 dB below it
+// (or to 8 dB above the noise floor, or the next note, whichever comes
+// first; at least 8 dB of it), and turned into a reverberation time (the
+// time a 60 dB drop would take at that rate). Timing starts 20 dB down, so
+// a singer fading a note out and then stopping still reads dry: a dry take
+// measures a few hundredths of a second (the voice has stopped), a take with
+// its own reverb measures roughly that reverb's decay. Phrase ends whose
+// tail never drops 20 dB before the next note (at least 300 ms later) count
+// as very wet.
+// Returns { rt60Sec, ends }: rt60Sec is the median, or null with fewer than
+// 3 measured ends (too few pauses, or too noisy to see the decay).
+function vmMeasurePhraseTailRt60(samples, sr, refDb, floorDb) {
+  if (!(refDb != null && Number.isFinite(refDb)) || !samples || !(sr > 0)) return { rt60Sec: null, ends: 0 };
+  const B = Math.max(1, Math.round(sr * 0.005)), nb = Math.floor(samples.length / B);
+  if (nb < 20) return { rt60Sec: null, ends: 0 };
+  const L = new Float64Array(nb);
+  for (let b = 0; b < nb; b++) {
+    let e = 0;
+    for (let i = b * B, j = i + B; i < j; i++) e += samples[i] * samples[i];
+    L[b] = 10 * Math.log10(e / B + 1e-20);
+  }
+  const floor = Number.isFinite(floorDb) ? floorDb : -90;
+  const maxBlocks = Math.round(1.2 / 0.005), minGap = Math.round(0.3 / 0.005);
+  const rts = [];
+  let uncleared = 0, inPhrase = false, S = -Infinity, sung = 0;
+  for (let b = 10; b < nb; b++) {
+    let mean = 0;
+    for (let k = b - 10; k < b; k++) mean += L[k] / 10;
+    if (mean >= refDb - 6) {
+      if (!inPhrase) { inPhrase = true; S = -Infinity; sung = 0; }
+      sung++;
+      S = Math.max(S - 0.05, mean); // follows the sung level down slowly within a phrase
+    }
+    if (!inPhrase || L[b] > S - 6) continue;
+    inPhrase = false;
+    if (sung < 40) continue;
+    const stop = Math.max(S - 35, floor + 8);
+    if (stop > S - 28) continue; // too little room above the noise floor
+    let t1 = -1, tEnd = -1, k = b;
+    for (; k < Math.min(nb, b + maxBlocks); k++) {
+      if (L[k] > S - 4) break; // next note
+      if (t1 < 0) { if (L[k] <= S - 20) t1 = k; continue; }
+      tEnd = k;
+      if (L[k] <= stop) break;
+    }
+    if (t1 < 0) { if (k - b >= minGap) uncleared++; continue; }
+    if (tEnd < 0) continue;
+    const drop = L[t1] - L[tEnd];
+    if (drop < 8) continue;
+    rts.push(60 * ((tEnd - t1) * B / sr) / drop);
+    b = tEnd;
+  }
+  rts.sort((a, c) => a - c);
+  if (rts.length >= 3) return { rt60Sec: rts[rts.length >> 1], ends: rts.length };
+  if (uncleared >= 3) return { rt60Sec: 1.5, ends: uncleared };
+  return { rt60Sec: null, ends: rts.length };
 }
 
 
