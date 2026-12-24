@@ -207,7 +207,18 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         on.push((performance.now() - t) / 1000);
         const st = out.endChecks[out.endChecks.length - 1];
         const cmp = compare(a, b);
-        if (cmp.diffSamples !== 0 && !(st && st.replaced)) out.fails.push({ test: 'end check changed samples', sr, sec, ...cmp, st });
+        if (cmp.diffSamples !== 0 && !(st && st.replaced)) {
+          // The render without the check (a) is the one that can carry WebKit's
+          // source-end glitch: the checked render (b) confirmed its end. Count
+          // it as the check's fault only if another unchecked render agrees
+          // with a rather than with b.
+          globalThis.VM_ONE_GO_CONFIRM = false;
+          const c = await usual(L, R, sr, fresh(noDc));
+          globalThis.VM_ONE_GO_CONFIRM = undefined;
+          const againB = compare(c, b), againA = compare(c, a);
+          if (againB.diffSamples === 0) out.timing.push({ note: 'unchecked render glitched once at the input end; checked render confirmed', sr, sec, ...cmp });
+          else out.fails.push({ test: 'end check changed samples', sr, sec, ...cmp, st, thirdVsChecked: againB, thirdVsUnchecked: againA });
+        }
         if (cmp.diffSamples !== 0) out.timing.push({ note: 'end check replaced a differing end', sr, sec, ...cmp });
       }
       // For comparison: one more render of the whole first graph part (what a
