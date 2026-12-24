@@ -1,5 +1,6 @@
 // D498: the 「背景ノイズを減らす」 toggle in the real app. A noisy test vocal
-// (phrases with pauses, steady noise at -45 dB) is mixed with the toggle off
+// (phrases with pauses, steady noise at -45 dB) is mixed, automatic reverb
+// off, with the toggle off
 // and on; with it on, the chain has the noise reduction step, the step
 // reports that it acted, and the pauses in the Mix sit lower against the
 // singing than with it off. The Mix runs without page errors either way.
@@ -58,7 +59,13 @@ function inst() {
     await page.waitForFunction(() => !document.querySelector('#btnAnalyze').disabled, null, { timeout: 60000 });
     assert.equal(await page.locator('#vocalNoiseReduction').isChecked(), false, 'noise reduction should be off by default');
     await page.locator('#btnAnalyze').click();
-    await page.waitForFunction(() => document.body.dataset.screen === 'analysis' && state.rel, null, { timeout: 180000 });
+    await page.waitForFunction(() => document.body.dataset.screen === 'analysis' && state.rel && !state.isAnalyzing, null, { timeout: 180000 });
+    // No automatic reverb, so the pauses hold only what is left of the noise
+    // and not the singing's reverb tail.
+    await page.evaluate(() => {
+      const el = document.getElementById('vocalReverbAuto');
+      if (el.checked) { el.checked = false; el.dispatchEvent(new Event('change')); }
+    });
     const results = {};
     for (const on of [false, true]) {
       await page.evaluate((v) => {
@@ -66,6 +73,7 @@ function inst() {
         if (el.checked !== v) { el.checked = v; el.dispatchEvent(new Event('change')); }
       }, on);
       await page.locator('.tab-btn[data-screen="mix"]').click();
+      await page.waitForFunction(() => document.body.dataset.screen === 'mix' && !document.querySelector('#btnRenderMix').disabled, null, { timeout: 60000 });
       await page.evaluate(() => { state.mixedBuffer = null; });
       await page.locator('#btnRenderMix').click();
       await page.waitForFunction(() => !!state.mixedBuffer && !document.querySelector('#btnDownloadMix').disabled, null, { timeout: 180000 });
