@@ -213,6 +213,12 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
           globalThis.VM_ONE_GO_CONFIRM = undefined;
           const againB = compare(c, b), againA = compare(c, a);
           if (againB.diffSamples === 0) out.timing.push({ note: 'unchecked render glitched once at the input end; checked render confirmed', sr, sec, ...cmp });
+          // The check kept its own one-go output (replaced is false), so a
+          // checked render that alone differs from two agreeing unchecked
+          // renders, by a tiny amount, is the engine's own run-to-run
+          // variation in that one-go render (WebKit, seen at -144.5 dB mid-song),
+          // not a change made by the check.
+          else if (st && !st.replaced && againA.diffSamples === 0 && cmp.maxDiffDb !== null && cmp.maxDiffDb < -120) out.timing.push({ note: 'checked one-go render varied once (tiny); check kept it unchanged', sr, sec, ...cmp });
           else out.fails.push({ test: 'end check changed samples', sr, sec, ...cmp, st, thirdVsChecked: againB, thirdVsUnchecked: againA });
         }
         if (cmp.diffSamples !== 0) out.timing.push({ note: 'end check replaced a differing end', sr, sec, ...cmp });
