@@ -74,6 +74,8 @@ jobs:
         run: node tests/smoke.cjs
       - name: Source replacement
         run: node tests/source-replacement-browser.cjs
+      - name: Noise reduction toggle (Mix with it off and on)
+        run: node tests/noise-reduction-browser.cjs
       - name: Home start panel (loads through Upload, starts Analyze; saves screenshots)
         run: node tests/home-start-browser.cjs
       - name: Three steps (step bar, sub-tabs; screenshots in the log)

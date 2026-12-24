@@ -5,7 +5,14 @@
 async function applyPreProcessingSteps(samplesL, samplesR, sr, chain, onStepProgress) {
   let outL = samplesL, outR = samplesR;
   for (const step of chain) {
-    if (step.name === 'inputLevel') {
+    if (step.name === 'noiseReduction') {
+      // In place on two separate copies (also for a mono take, which arrives
+      // as the same array twice), like the in-place path
+      // (src/dsp/inplace-preprocess.js, split-mix.js), so both give the same samples.
+      const l = Float32Array.from(outL), r = Float32Array.from(outR);
+      step.result = await vmNoiseReductionInPlace(l, r, sr, step.params);
+      outL = l; outR = r;
+    } else if (step.name === 'inputLevel') {
       // D499: one gain for the whole take, before the level-dependent steps.
       const g = Math.pow(10, step.params.gainDb / 20);
       const l = new Float32Array(outL.length);
@@ -292,7 +299,7 @@ async function renderChainGraph(sr, chain, sourceFrames, totalFrames, fillSource
 
   let node = src;
   for (const step of chain) {
-    if (step.name === 'inputLevel' || step.name === 'gainRider' || step.name === 'expander' || step.name === 'clickReduction' || step.name === 'breathControl' || step.name === 'dynamicEQ' || step.name === 'sectionBalance' || step.name === 'reverbTailGate' || step.name === 'clipRepair' || step.name === 'sibilanceAwareExciter' || step.name === 'plosiveRepair') {
+    if (step.name === 'noiseReduction' || step.name === 'inputLevel' || step.name === 'gainRider' || step.name === 'expander' || step.name === 'clickReduction' || step.name === 'breathControl' || step.name === 'dynamicEQ' || step.name === 'sectionBalance' || step.name === 'reverbTailGate' || step.name === 'clipRepair' || step.name === 'sibilanceAwareExciter' || step.name === 'plosiveRepair') {
       continue; // applyPreProcessingStepsで既に適用済み(サンプル配列への前処理)
     } else if (step.name === 'highpass' || step.name === 'dcBlock') {
       const f = offlineCtx.createBiquadFilter();

@@ -544,7 +544,9 @@ async function vmBreathControlInPlace(left, right, sr, opts) {
 // the error goes to the caller, which starts over on the usual path.
 async function applyPreProcessingStepsInPlace(left, right, sr, chain, onStepProgress) {
   for (const step of chain) {
-    if (step.name === 'inputLevel') {
+    if (step.name === 'noiseReduction') {
+      step.result = await vmNoiseReductionInPlace(left, right, sr, step.params);
+    } else if (step.name === 'inputLevel') {
       const g = Math.pow(10, step.params.gainDb / 20);
       for (let i = 0; i < left.length; i++) left[i] *= g;
       if (right !== left) for (let i = 0; i < right.length; i++) right[i] *= g;

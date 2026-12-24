@@ -11,7 +11,7 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const spectrum = read('src/analysis/spectrum-core.js');
 const dbfsSrc = spectrum.match(/function dbfs\(linear\)[^\n]*\n/)[0];
-const files = ['src/dsp/sample-dsp.js', 'src/dsp/cooperative-dsp.js', 'src/render/vocal-render.js', 'src/dsp/plosive.js', 'src/dsp/inplace-preprocess.js'].map(read).join('\n');
+const files = ['src/dsp/sample-dsp.js', 'src/dsp/cooperative-dsp.js', 'src/dsp/noise-reduction.js', 'src/render/vocal-render.js', 'src/dsp/plosive.js', 'src/dsp/inplace-preprocess.js'].map(read).join('\n');
 
 function load(withWasm) {
   const ctx = {
@@ -20,7 +20,8 @@ function load(withWasm) {
     yieldToBrowser: async () => {}, yieldToBrowserIfDue: async () => {},
   };
   vm.createContext(ctx);
-  vm.runInContext(`${dbfsSrc}\n${files}\nthis.api = { applyPreProcessingSteps, applyPreProcessingStepsInPlace, VM_INPLACE_CHUNK, VM_WASM_DSP_CHUNK };`, ctx);
+  // The whole of spectrum-core for fft() (noise reduction); it defines dbfs too.
+  vm.runInContext(`${spectrum}\n${files}\nthis.api = { applyPreProcessingSteps, applyPreProcessingStepsInPlace, VM_INPLACE_CHUNK, VM_WASM_DSP_CHUNK };`, ctx);
   return ctx.api;
 }
 
@@ -76,6 +77,7 @@ function vocal(n, sr, seed, gain) {
 }
 
 const STEPS = {
+  noiseReduction: { name: 'noiseReduction', params: { reduceDb: 12 } },
   gainRider: { name: 'gainRider', params: { targetDb: -20, gateDb: -42, maxBoostDb: 2.5 } },
   sibilanceAwareExciter: { name: 'sibilanceAwareExciter', params: { freqHz: 10000, driveDb: 4, mix: 0.16 } },
   clipRepair: { name: 'clipRepair', params: { threshold: 0.985, minRun: 3, maxRunSamples: 220 } },
@@ -97,7 +99,7 @@ function sameBits(a, b, label) {
 }
 
 (async () => {
-  let checks = 0;
+  let checks = 0, noiseReductionActed = 0;
   for (const withWasm of [true, false]) {
     const api = load(withWasm);
     const C = api.VM_INPLACE_CHUNK, W = api.VM_WASM_DSP_CHUNK;
@@ -119,8 +121,14 @@ function sameBits(a, b, label) {
             const tag = `${withWasm ? 'wasm' : 'js'} ${sr} n=${n} ${mono ? 'mono' : 'stereo'} ${label}`;
             sameBits(l2, refRes.left, tag + ' L');
             sameBits(r2, refRes.right, tag + ' R');
+            // Noise reduction learns its noise from the quiet parts and leaves
+            // a take alone when it finds too few (these short test takes with
+            // clicks in their pauses often qualify), so it is counted over
+            // all cases instead.
+            if (steps.length === 1 && steps[0].name === 'noiseReduction') {
+              for (let i = 0; i < n; i++) if (l2[i] !== L[i]) { noiseReductionActed++; break; }
+            } else if (n === lengths[lengths.length - 1] && steps.length === 1) {
             // Each step must really act on this signal, or the check proves little.
-            if (n === lengths[lengths.length - 1] && steps.length === 1) {
               let changed = 0;
               for (let i = 0; i < n; i++) if (l2[i] !== L[i]) changed++;
               assert.ok(changed > 0, `${tag}: step left the signal unchanged`);
@@ -131,5 +139,6 @@ function sameBits(a, b, label) {
       }
     }
   }
-  console.log(`inplace-preprocess-equivalence: ${checks} cases identical`);
+  assert.ok(noiseReductionActed > 0, "noise reduction never acted on the test takes");
+  console.log(`inplace-preprocess-equivalence: ${checks} cases identical (noise reduction acted in ${noiseReductionActed})`);
 })().catch((e) => { console.error(e); process.exit(1); });
