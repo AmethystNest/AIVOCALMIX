@@ -973,11 +973,13 @@ async function vmExportYouTubeSegmented(plan, statusEl, options) {
   const shouldCancel = options.shouldCancel;
   const targetSr = options.targetSr;
   const bitDepth = options.bitDepth;
-  const ceilingDb = -1.5;
+  // D509: YouTube by default; other posting targets (VM_LOUDNESS_TARGETS).
+  const target = options.target || { lufs: -14, ceilingDb: -1.5, label: 'YouTube', suffix: 'youtube_master' };
+  const ceilingDb = target.ceilingDb;
   const ceilingLin = Math.pow(10, ceilingDb / 20);
-  const targetLufs = -14.0;
+  const targetLufs = target.lufs;
   let passNo = 0;
-  const label = (what) => `YouTube用書き出し(分割処理${++passNo}): ${what}`;
+  const label = (what) => `${target.label}用書き出し(分割処理${++passNo}): ${what}`;
   let corrected = null;
   const measure = async (gains, what) => vmSegmentedPass(plan, {
     mastered: true, ceilingDb, corrected, srcGains: gains, srcTp: true, srcLufs: true, shouldCancel,
@@ -1050,7 +1052,7 @@ async function vmExportYouTubeSegmented(plan, statusEl, options) {
   const postStep = postTpStep(post.targetTp);
   if (postStep != null) targetGains.push(postStep);
 
-  const filename = `vocal_mix_youtube_master_${bitDepth}bit_${targetSr}hz.wav`;
+  const filename = `vocal_mix_${target.suffix}_${bitDepth}bit_${targetSr}hz.wav`;
   const encoded = await vmSegmentedPass(plan, {
     mastered: true, ceilingDb, corrected, srcGains: gains, targetSr, targetGains, shouldCancel,
     encode: { filename, bitDepth, statusEl },

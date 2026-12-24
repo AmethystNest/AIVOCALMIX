@@ -25,7 +25,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles/app.css?v=v107p-d508-harmony-deess">
+<link rel="stylesheet" href="./styles/app.css?v=v107q-d509-loudness-targets">
 
 
 <!-- v80-D5 STATE STABILITY CONTRACT
@@ -41,13 +41,13 @@
   Rejected outer leaf/vine ornament must not be reintroduced.
   UI-only revisions must not alter DSP code paths.
 -->
-<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107p-d508-harmony-deess">
+<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107q-d509-loudness-targets">
 
 
-<script src="./src/ui/hard-reset.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/ui/hard-reset.js?v=v107q-d509-loudness-targets"></script>
 
 
-<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107p-d508-harmony-deess">
+<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107q-d509-loudness-targets">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AIVOCALMIX">
 <meta property="og:url" content="https://AmethystNest.github.io/AIVOCALMIX/">
@@ -849,6 +849,8 @@
             <select id="exportFinishMode">
               <option value="normal">通常</option>
               <option value="youtube">YouTube用マスタリング</option>
+              <option value="spotify">Spotify・音楽配信用マスタリング</option>
+              <option value="niconico">ニコニコ動画用マスタリング</option>
             </select>
 <p class="export-mode-desc" id="exportFinishModeDesc">通常: 現在のMIXをTrue Peak確認付きでそのまま書き出します。</p>
           </div>
@@ -899,46 +901,46 @@
 </div>
 </div>
 
-<script src="./src/navigation-guard.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/audio/wav-codec.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/audio/render-memory-preflight.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/analysis/spectrum-core.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/analysis/vocal-analysis.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/analysis/tempo.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/dsp/sample-dsp.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/audio/loudness.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/audio/sample-peak.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/audio/hq-resampler.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/audio/true-peak.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/dsp/cooperative-dsp.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/dsp/app-convolver.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/dsp/section-space.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/dsp/tempo-delay.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/dsp/plosive.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/dsp/inplace-preprocess.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/harmony/harmony-analysis.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/dsp/dc-block.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/render/vocal-render.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/render/split-mix.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/render/mix-ordered.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/render/harmony-render.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/render/split-harmony.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/export/youtube-master.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/export/premaster.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/export/segmented-export.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/render/split-assembly.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/render/lean-copies.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/decision/mix-decision.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/reference/reference-match-v2.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/reference/reference-correction.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/audio/upload-decode.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/audio/audio-session.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/app/core-state.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/ui/progress.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/audio/mix-combine.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/analysis/buffer-spectrum.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/export/device-save.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/render/fx-render.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/navigation-guard.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/audio/wav-codec.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/audio/render-memory-preflight.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/analysis/spectrum-core.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/analysis/vocal-analysis.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/analysis/tempo.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/dsp/sample-dsp.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/audio/loudness.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/audio/sample-peak.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/audio/hq-resampler.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/audio/true-peak.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/dsp/cooperative-dsp.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/dsp/app-convolver.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/dsp/section-space.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/dsp/tempo-delay.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/dsp/plosive.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/dsp/inplace-preprocess.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/harmony/harmony-analysis.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/dsp/dc-block.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/render/vocal-render.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/render/split-mix.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/render/mix-ordered.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/render/harmony-render.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/render/split-harmony.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/export/youtube-master.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/export/premaster.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/export/segmented-export.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/render/split-assembly.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/render/lean-copies.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/decision/mix-decision.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/reference/reference-match-v2.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/reference/reference-correction.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/audio/upload-decode.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/audio/audio-session.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/app/core-state.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/ui/progress.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/audio/mix-combine.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/analysis/buffer-spectrum.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/export/device-save.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/render/fx-render.js?v=v107q-d509-loudness-targets"></script>
 <script id="app-script">
 /* BUILD 2026-retsu-vocalmix-v80-D6-error-boundary */
 /* =========================================================
@@ -5547,11 +5549,12 @@ function updateExportPlan() {
     }
   ];
 
-  if (finishMode === 'youtube') {
+  const planTarget = VM_LOUDNESS_TARGETS[finishMode];
+  if (planTarget) {
     rows.push({
       name: 'そのまま書き出す',
-      reason: 'YouTube用マスタリング',
-      params: 'Integrated -14 LUFS目安（音割れ防止優先） / True Peak ≤ -1.5 dBTP'
+      reason: `${planTarget.label}用マスタリング`,
+      params: `Integrated ${planTarget.lufs} LUFS目安（音割れ防止優先） / True Peak ≤ ${planTarget.ceilingDb.toFixed(1)} dBTP`
     });
   } else {
     rows.push({
@@ -5585,8 +5588,15 @@ function updateExportFinishModeDesc() {
   const modeEl = document.getElementById('exportFinishMode');
   const descEl = document.getElementById('exportFinishModeDesc');
   if (!modeEl || !descEl) return;
+  const t = VM_LOUDNESS_TARGETS[modeEl.value];
   if (modeEl.value === 'youtube') {
     descEl.textContent = 'YouTube用: -14 LUFSを目安に、音割れ防止を優先して調整。True Peakは-1.5 dBTP以下に収めます。';
+  } else if (modeEl.value === 'spotify') {
+    descEl.textContent = 'Spotify・音楽配信用: Spotifyの公式の基準(-14 LUFS、True Peak -1 dBTP以下)に合わせ、音割れ防止を優先して調整します。';
+  } else if (modeEl.value === 'niconico') {
+    descEl.textContent = 'ニコニコ動画用: ニコニコの音量そろえの基準(-15 LUFS、2020年の発表時点)に合わせ、音割れ防止を優先して調整。True Peakは-1.5 dBTP以下に収めます。';
+  } else if (t) {
+    descEl.textContent = `${t.label}用: ${t.lufs} LUFSを目安に調整します。`;
   } else {
     descEl.textContent = '通常: 現在のMIXをTrue Peak確認付きでそのまま書き出します。';
   }
@@ -5651,8 +5661,9 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
     finishMode !== (document.getElementById('exportFinishMode')?.value || 'normal') ||
     bitDepthAtStart !== parseInt(document.getElementById('exportBitDepth').value, 10) ||
     targetSrAtStart !== parseInt(document.getElementById('exportSampleRate').value, 10);
-  statusEl.textContent = finishMode === 'youtube'
-    ? 'YouTube用マスタリングを準備中...'
+  const loudTarget = VM_LOUDNESS_TARGETS[finishMode] || null; // D509: YouTube / Spotify / niconico
+  statusEl.textContent = loudTarget
+    ? `${loudTarget.label}用マスタリングを準備中...`
     : '書き出し中(True Peakを確認しながら仕上げ中)...';
   statusEl.className = 'status-line busy';
   await yieldToBrowser();
@@ -5663,7 +5674,7 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
     // Normal export can reuse the kept song when it provably matches a fresh
     // build (see vmFindReusableSongForExport); YouTube and reference-corrected
     // exports still build the song again.
-    const reuseCandidate = (finishMode !== 'youtube' && !referenceCorrectionAtStart && (state.mixedBuffer || state.finalBuffer))
+    const reuseCandidate = (!loudTarget && !referenceCorrectionAtStart && (state.mixedBuffer || state.finalBuffer))
       ? await vmFindReusableSongForExport(targetSrAtStart)
       : null;
     // A YouTube export, or a normal export with a reference correction (which
@@ -5671,7 +5682,7 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
     // few seconds at a time instead (src/export/segmented-export.js), when
     // that fits.
     let segmentedPlan = null;
-    const segmentable = (finishMode === 'youtube' || !!referenceCorrectionAtStart) &&
+    const segmentable = (!!loudTarget || !!referenceCorrectionAtStart) &&
       !!(state.mixedBuffer || state.finalBuffer);
     const segmentedExportOptions = (wholeFits) => ({
       keptSong: finalExportPreflightSource, bitDepth: bitDepthAtStart, targetSr: targetSrAtStart,
@@ -5690,11 +5701,11 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
       segmentedPlan = await vmPlanSegmentedExport(segmentedExportOptions(true));
     }
     if (segmentedPlan) {
-      const segmentedOperation = finishMode === 'youtube' ? 'Export YouTube' : 'Export';
-      const segmentedRun = finishMode === 'youtube' ? vmExportYouTubeSegmented : vmExportFinalSegmented;
+      const segmentedOperation = loudTarget ? loudTarget.stage : 'Export';
+      const segmentedRun = loudTarget ? vmExportYouTubeSegmented : vmExportFinalSegmented;
       const done = await vmRunSegmentedExport(segmentedPlan, segmentedOperation, () =>
         segmentedRun(segmentedPlan, statusEl, {
-          bitDepth: bitDepthAtStart, targetSr: targetSrAtStart, shouldCancel: exportStale
+          bitDepth: bitDepthAtStart, targetSr: targetSrAtStart, shouldCancel: exportStale, target: loudTarget || undefined
         }));
       if (done) {
         appendVMOperationTiming(statusEl, segmentedOperation, vmTimingStartedAt);
@@ -5706,20 +5717,21 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
     let suffix = 'final';
     let reuseGains = null;
 
-    if (finishMode === 'youtube') {
-      // YouTube用ではまず-1.5dBTP天井でフルMIXを作り、
-      // その後Integrated -14 LUFSを目安に最終ラウドネスを整える。
+    if (loudTarget) {
+      // YouTube用(D509: Spotify・ニコニコ用も)ではまず目標の天井でフルMIXを作り、
+      // その後Integrated LUFSの目標を目安に最終ラウドネスを整える。
+      const stage = loudTarget.stage;
       const reassembled = !!(state.mixedBuffer || state.finalBuffer);
       let base = reassembled
-        ? await runVMStage('Export YouTube', 'フルMIX再合成', () => assembleFullSong(-1.5, true))
+        ? await runVMStage(stage, 'フルMIX再合成', () => assembleFullSong(loudTarget.ceilingDb, true))
         : getLatestSongBuffer();
-      if (!base) throw new VMStageError('Export YouTube', '入力確認', new Error('書き出せる音源がありません'));
+      if (!base) throw new VMStageError(stage, '入力確認', new Error('書き出せる音源がありません'));
       if (reassembled && referenceCorrectionAtStart) {
-        base = await runVMStage('Export YouTube', 'リファレンス補正', () =>
-          applyReferenceCorrectionForExport(base, referenceCorrectionAtStart, -1.5));
+        base = await runVMStage(stage, 'リファレンス補正', () =>
+          applyReferenceCorrectionForExport(base, referenceCorrectionAtStart, loudTarget.ceilingDb));
       }
-      src = await runVMStage('Export YouTube', 'YouTubeマスタリング', () => masterForYouTube(base, statusEl, exportStale));
-      suffix = 'youtube_master';
+      src = await runVMStage(stage, finishMode === 'youtube' ? 'YouTubeマスタリング' : `${loudTarget.label}マスタリング`, () => masterForYouTube(base, statusEl, exportStale, loudTarget));
+      suffix = loudTarget.suffix;
     } else if (reuseCandidate && await runVMStage('Export', 'MIX再利用の確認', () => vmReusableSongStillMatches(reuseCandidate))) {
       src = reuseCandidate.song;
       reuseGains = await runVMStage('Export', 'True Peak確認', () =>
@@ -5740,12 +5752,12 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
       }
     }
 
-    const exportOperation = finishMode === 'youtube' ? 'Export YouTube' : 'Export';
+    const exportOperation = loudTarget ? loudTarget.stage : 'Export';
     const wavOptions = {
       bitDepth: bitDepthAtStart,
       targetSr: targetSrAtStart,
       shouldCancel: exportStale,
-      finalCeilingDb: finishMode === 'youtube' ? -1.5 : -0.3
+      finalCeilingDb: loudTarget ? loudTarget.ceilingDb : -0.3
     };
     await runVMStage(
       exportOperation,
@@ -6133,23 +6145,23 @@ setInterval(() => {
 }, 1000);
 </script>
 
-<script src="./src/pwa/lifecycle.js?v=v107p-d508-harmony-deess"></script>
-<script src="./src/pwa/install-prompt.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/pwa/lifecycle.js?v=v107q-d509-loudness-targets"></script>
+<script src="./src/pwa/install-prompt.js?v=v107q-d509-loudness-targets"></script>
 
 
 
-<script src="./src/audio/context-lifecycle.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/context-lifecycle.js?v=v107q-d509-loudness-targets"></script>
 
 
 
-<script src="./src/ui/page-lifecycle.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/ui/page-lifecycle.js?v=v107q-d509-loudness-targets"></script>
 
-<script src="./src/ui/viewport-keyboard.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/ui/viewport-keyboard.js?v=v107q-d509-loudness-targets"></script>
 
-<script src="./src/pwa/mobile-resilience.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/pwa/mobile-resilience.js?v=v107q-d509-loudness-targets"></script>
 
 
-<script src="./src/audio/export-memory-preflight.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/export-memory-preflight.js?v=v107q-d509-loudness-targets"></script>
 
 </body>
 </html>

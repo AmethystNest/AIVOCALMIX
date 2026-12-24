@@ -119,7 +119,7 @@ function getBestVocalSide() { return state.vocalSide; }
 this.api = {
   assembleFullSong, assembleFullSongUnmastered, masterForYouTube, exportBufferAsWav,
   vmPremasterAtTargetRate, prepareFireLitPremaster, vmPlanSegmentedExport,
-  vmExportYouTubeSegmented, vmExportPremasterSegmented, vmCreateStreamingLimiter,
+  vmExportYouTubeSegmented, vmExportPremasterSegmented, vmCreateStreamingLimiter, VM_LOUDNESS_TARGETS,
   vmCreateStreamingLufs, applyFinalLookaheadLimiterToBuffer, computeIntegratedLufsCooperative,
   estimateSegmentedExportPeakMemory, vmSegmentedSongInputs, VM_SEGMENT_DEFAULTS, getWavExportMemoryLimit:
     () => 260 * 1024 * 1024,
@@ -254,6 +254,20 @@ async function planFor(targetSr, bitDepth) {
         await api.vmExportYouTubeSegmented(plan, quietStatus(), opts);
         retries += plan.retries || 0;
         assertSameFile(wholeYt, await onlyFile(), `${label} YouTube`);
+
+        // D509: Spotify (-14 LUFS, -1.0 dBTP) and niconico (-15 LUFS), whole vs segmented
+        for (const key of ['spotify', 'niconico']) {
+          const target = api.VM_LOUDNESS_TARGETS[key];
+          const tBase = await api.assembleFullSong(target.ceilingDb, true);
+          const tMastered = await api.masterForYouTube(tBase, quietStatus(), opts.shouldCancel, target);
+          await api.exportBufferAsWav(tMastered, target.suffix, quietStatus(), Object.assign({ finalCeilingDb: target.ceilingDb }, opts));
+          const wholeT = await onlyFile();
+          const tPlan = await planFor(targetSr, bitDepth);
+          await api.vmExportYouTubeSegmented(tPlan, quietStatus(), Object.assign({ target }, opts));
+          retries += tPlan.retries || 0;
+          assertSameFile(wholeT, await onlyFile(), `${label} ${key}`);
+          cases++;
+        }
 
         // Premaster
         const raw = await api.assembleFullSongUnmastered();
