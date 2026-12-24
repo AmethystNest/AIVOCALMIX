@@ -82,9 +82,9 @@ function inst() {
       }
       await page.evaluate(() => { state.mixedBuffer = null; document.getElementById('btnRenderMix').click(); });
       await page.waitForFunction(() => !!state.mixedBuffer && !document.querySelector('#btnDownloadMix').disabled, null, { timeout: 180000 });
-      results[on ? 'on' : 'off'] = await page.evaluate(({ SR, SEC }) => {
+      results[on ? 'on' : 'off'] = await page.evaluate(({ SEC }) => {
         const step = state.chain.find((s) => s.name === 'noiseReduction');
-        const b = state.mixedBuffer, L = b.getChannelData(0);
+        const b = state.mixedBuffer, L = b.getChannelData(0), SR = b.sampleRate; // the app may decode at another rate
         const lvl = (a, z) => { let e = 0; for (let i = Math.floor(a * SR); i < Math.floor(z * SR); i++) e += L[i] * L[i]; return 10 * Math.log10(e / ((z - a) * SR) + 1e-30); };
         let sung = 0, pause = 0, k = 0;
         // The last 0.5 s of each pause, after any reverb has died away.
@@ -93,8 +93,9 @@ function inst() {
       }, { SR, SEC });
       // The same measurement on the vocal after the sample-processing steps
       // alone (before the compressors and the rest of the graph).
-      results[(on ? 'on' : 'off') + 'Prep'] = await page.evaluate(async ({ SR, SEC }) => {
-        const src = state.vocalBuffer;
+      results[(on ? 'on' : 'off') + 'Prep'] = await page.evaluate(async ({ SEC }) => {
+        let SR;
+        const src = state.vocalBuffer; SR = src.sampleRate; // the app may decode at another rate
         const L0 = src.getChannelData(0), R0 = src.numberOfChannels > 1 ? src.getChannelData(1) : L0;
         const chain = state.chain.map((s) => ({ name: s.name, params: Object.assign({}, s.params) }));
         const out = await applyPreProcessingSteps(L0, R0, SR, chain, null);
