@@ -7,6 +7,7 @@
 // EQ, the join check stops the segmented export and the usual export runs
 // instead (no file written from mismatched samples).
 const fs = require('fs');
+const { openScreen } = require('./ui-nav.cjs');
 const crypto = require('crypto');
 const { chromium, webkit } = require('playwright');
 const { syntheticInputs, syntheticHarmony, wav16 } = require('./baseline-metrics.cjs');
@@ -68,11 +69,11 @@ async function runProject(browser, label, rate, seconds, withHarmony, useV2, exp
       if (!state.chain.some((s) => s.name === 'ducking')) state.chain.push({ name: 'ducking', params: { amount: 0.4 } });
       if (!state.chain.some((s) => s.name === 'sectionBalance')) state.chain.push({ name: 'sectionBalance', params: { windowSec: 3 } });
     });
-    await page.locator('.tab-btn[data-screen="mix"]').click();
+    await openScreen(page, 'mix');
     await page.locator('#btnRenderMix').click();
     await page.waitForFunction(() => !document.querySelector('#btnDownloadMix').disabled && !state.isRendering, null, { timeout: 180000 });
 
-    await page.locator('.tab-btn[data-screen="preview"]').click();
+    await openScreen(page, 'preview');
     await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (d.querySelector('#fileReference')) d.open = true; }));
     await page.locator('#fileReference').setInputFiles({ name: 'reference.wav', mimeType: 'audio/wav', buffer: referenceWav(rate) });
     await page.waitForFunction(() => !!state.referenceBuffer, null, { timeout: 60000 });
@@ -92,7 +93,7 @@ async function runProject(browser, label, rate, seconds, withHarmony, useV2, exp
       };
     });
     if (setup.correction !== (useV2 ? 'v2' : 'v1')) throw new Error(`${label}: correction not active (${JSON.stringify(setup)})`);
-    await page.locator('.tab-btn[data-screen="export"]').click();
+    await openScreen(page, 'export');
 
     const download = async (button, forced) => {
       await page.evaluate((f) => { globalThis.VM_FORCE_SEGMENTED_EXPORT = f; }, forced);

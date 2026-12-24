@@ -1805,3 +1805,197 @@ html.vm-ios .task-progress.vm-progress-finish{
 /* Android install offer: same card as the update toast, one row above it. */
 .pwa-install-box{ bottom:calc(142px + env(safe-area-inset-bottom)); }
 .pwa-install-box .pwa-install-later{ background:transparent; color:#cfc2ee; border:1px solid rgba(190,155,255,.34); }
+
+/* @style home-start-panel-d496 */
+/* D496: Home opens on the start panel (pick stems, then Analyze) instead of a slogan. */
+body[data-screen="home"] .hero h2{
+  margin:6px 0 0;
+}
+.home-start{
+  position:relative;
+  z-index:1;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-top:14px;
+}
+.home-slot{
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  min-height:60px;
+  padding:10px 14px;
+  box-sizing:border-box;
+  border:1px dashed rgb(199 166 255 / 45%);
+  border-radius:4px;
+  background:rgb(27 17 61 / 55%);
+  color:var(--parchment);
+  cursor:pointer;
+  transition:border-color .2s ease, background-color .2s ease;
+}
+.home-slot:hover,
+.home-slot:focus-within{
+  border-color:rgb(217 198 255 / 80%);
+  background:rgb(45 28 96 / 60%);
+}
+.home-slot:focus-within{
+  outline:2px solid rgb(199 166 255 / 70%);
+  outline-offset:2px;
+}
+.home-slot.loaded{
+  border-style:solid;
+  border-color:rgb(199 166 255 / 70%);
+  background:rgb(115 85 234 / 22%);
+}
+.home-slot.disabled{
+  opacity:.55;
+  cursor:default;
+}
+/* The native input covers the whole slot, so a tap opens the picker directly. */
+.home-slot-input{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  opacity:0;
+  cursor:inherit;
+  font-size:16px;
+}
+.home-slot-icon{
+  flex:none;
+  width:22px;
+  height:22px;
+  fill:none;
+  stroke:#C7A6FF;
+  stroke-width:1.6;
+  stroke-linecap:round;
+}
+.home-slot-check,
+.home-slot.loaded .home-slot-plus{
+  display:none;
+}
+.home-slot.loaded .home-slot-check{
+  display:inline;
+}
+.home-slot-text{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+  flex:1;
+}
+.home-slot-name{
+  font-size:15px;
+  font-weight:600;
+}
+.home-slot-opt{
+  margin-left:8px;
+  font-size:12px;
+  font-weight:400;
+  color:var(--parchment-dim);
+}
+.home-slot-sub{
+  font-size:12px;
+  color:var(--parchment-dim);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.home-analyze{
+  margin-top:4px;
+  min-height:52px;
+  font-size:16px;
+}
+.home-analyze:disabled{
+  opacity:.42 !important;
+  box-shadow:none !important;
+  cursor:not-allowed;
+}
+/* Break the title only between phrases (音源を / 入れて / ください). */
+.home-title > span{
+  display:inline-block;
+  white-space:nowrap;
+}
+.home-status:empty{
+  display:none;
+}
+.home-local-note{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin:0 !important;
+  font-size:12px !important;
+  color:var(--parchment-dim);
+}
+.home-local-note svg{
+  flex:none;
+  width:14px;
+  height:14px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+
+/* D504: three steps (音源 / 仕上げ / 書き出し) above the current step's screens. */
+nav.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+nav.steps .step-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid rgb(199 166 255 / 30%);
+  border-radius: 6px;
+  background: transparent;
+  color: #B8A9D8;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+nav.steps .step-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+nav.steps .step-btn.done { background: rgb(199 166 255 / 10%); border-color: transparent; }
+nav.steps .step-btn.done .step-num::after { content: ' \2713'; }
+nav.steps .step-btn.active {
+  background: #C7A6FF;
+  border-color: #C7A6FF;
+  color: #140A33;
+  font-weight: 700;
+}
+nav.steps .step-btn:focus-visible { outline: 2px solid #E3D4FF; outline-offset: 2px; }
+nav.tabs .tab-btn:not(.in-step) { display: none; }
+nav.tabs.single { display: none; }
+nav.tabs .tab-btn { flex: 1 1 0; }
+.step-next { margin-top: 12px; width: 100%; }
+
+/* D504 on phones: the three steps sit in the bottom bar (thumb reach); the
+   current step's screens are a compact row at the top. */
+@media (max-width: 700px) {
+  nav.steps {
+    position: fixed; z-index: 100; left: 0; right: 0; bottom: 0;
+    height: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom));
+    margin: 0; padding: 7px 8px env(safe-area-inset-bottom);
+    border-top: 1px solid rgb(202 174 255 / 30%);
+    background: rgb(6 4 24 / 94%);
+    backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2);
+    box-shadow: 0 -10px 35px rgb(0 0 0 / 34%);
+  }
+  nav.steps .step-btn { min-height: 56px; justify-content: center; }
+  nav.tabs {
+    position: static; height: auto; margin: 0 0 12px; padding: 3px;
+    border: 1px solid rgb(202 174 255 / 26%); border-radius: 8px;
+    box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+    overflow: visible;
+  }
+  nav.tabs button { flex: 1 1 0; min-width: 0; height: 44px; font-size: 12px; }
+  nav.tabs.single { display: none; }
+}

@@ -4,6 +4,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const ids = ['fileVocal', 'fileInst', 'fileHarmony', 'fileReference'];
+// D496: the Home start panel's pickers must not restrict iOS file types either.
+const homeInputs = html.match(/<input[^>]*class="home-slot-input"[^>]*>/g) || [];
+assert.equal(homeInputs.length, 3, 'Home start panel inputs missing');
+for (const tag of homeInputs) assert.doesNotMatch(tag, /\baccept\s*=/, 'Home picker restricts iOS picker');
 for (const id of ids) {
   const tag = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))?.[0];
   assert.ok(tag, `${id} input missing`);
@@ -24,8 +28,9 @@ const context = { document: { getElementById(id) { return elements[id]; } },
   state: { inputLoadGeneration: {}, activeLoads: 0, vocalBuffer: { stale: true }, vocalSamples: new Float32Array(1), inputBufferBytes: { vocal: 100 } },
   invalidateForSourceChange(kind) { assert.equal(kind, 'vocal'); },
   commitInputResourceUsage(kind, bytes) { context.state.inputBufferBytes[kind] = bytes; },
-  setBusyByInputLoad() {} };
+  setBusyByInputLoad() {}, VM_INPUT_LOADERS: {} };
 vm.runInNewContext(`${html.slice(start, end)}; setupDrop('dropVocal','fileVocal','dropVocalLabel','waveVocal',()=>{},'vocal');`, context);
+assert.equal(typeof context.VM_INPUT_LOADERS.fileVocal, 'function', 'Home start panel has no loader for the Upload input');
 listeners['drop:click']({ target: input });
 assert.equal(input.clicks, 0, 'native input click reopened the picker');
 listeners['drop:click']({ target: drop });
@@ -40,4 +45,4 @@ assert.equal(context.state.activeLoads, 0, 'unsupported file entered decode');
 assert.equal(context.state.vocalBuffer, null, 'unsupported replacement retained stale audio');
 assert.equal(context.state.vocalSamples, null, 'unsupported replacement retained stale samples');
 assert.equal(context.state.inputBufferBytes.vocal, 0, 'unsupported replacement retained memory accounting');
-console.log('upload picker regression PASS (4 inputs, click guard, unsupported file)');
+console.log('upload picker regression PASS (4 inputs + 3 Home inputs, click guard, unsupported file)');

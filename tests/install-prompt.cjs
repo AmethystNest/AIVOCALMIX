@@ -22,7 +22,7 @@ const fire = (page, outcome) => page.evaluate((o) => {
   assert.equal(await fire(page, 'accepted'), true, 'default mini-infobar suppressed');
   assert.equal(await shown(), true);
   const box = await page.locator('#pwaInstallBox').boundingBox();
-  const nav = await page.locator('nav.tabs').boundingBox();
+  const nav = await page.locator('nav.steps').boundingBox(); // D504: the step bar is the bottom navigation on phones
   assert.ok(box.y + box.height <= nav.y, 'does not cover the bottom navigation');
   await page.click('#btnPwaInstall');
   assert.equal(await page.evaluate(() => window.__prompted), 1);

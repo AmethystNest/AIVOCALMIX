@@ -119,7 +119,7 @@ function getBestVocalSide() { return state.vocalSide; }
 this.api = {
   assembleFullSong, assembleFullSongUnmastered, masterForYouTube, exportBufferAsWav,
   vmPremasterAtTargetRate, prepareFireLitPremaster, vmPlanSegmentedExport,
-  vmExportYouTubeSegmented, vmExportPremasterSegmented, vmCreateStreamingLimiter,
+  vmExportYouTubeSegmented, vmExportPremasterSegmented, vmCreateStreamingLimiter, VM_LOUDNESS_TARGETS,
   vmCreateStreamingLufs, applyFinalLookaheadLimiterToBuffer, computeIntegratedLufsCooperative,
   estimateSegmentedExportPeakMemory, vmSegmentedSongInputs, VM_SEGMENT_DEFAULTS, getWavExportMemoryLimit:
     () => 260 * 1024 * 1024,
@@ -210,14 +210,21 @@ async function planFor(targetSr, bitDepth) {
       vocal: makeStem(2, sr * 9 + 311, sr, 1, 0.9, 220),
       harmony: makeStem(1, sr * 8 + 17, sr, 2, 0.5, 330),
       inst: makeStem(2, sr * 10 + 4099, sr, 3, 1.1, 110),
-      chain: [{ name: 'ducking', params: { amount: 0.35 } }, { name: 'sectionBalance', params: { windowSec: 2 } }],
+      chain: [{ name: 'ducking', params: { amount: 0.35, lowHz: 1000, highHz: 5000 } }, { name: 'sectionBalance', params: { windowSec: 2 } }],
       treatment: 'push',
     },
     {
       label: 'vocal+inst (inst shorter), ducking, natural',
       vocal: makeStem(1, sr * 8 + 1, sr, 4, 1.4, 260),
       inst: makeStem(2, sr * 5 + 900, sr, 5, 1.0, 90),
-      chain: [{ name: 'ducking', params: { amount: 0.5 } }],
+      chain: [{ name: 'ducking', params: { amount: 0.5 } }], // before D501: whole instrumental
+      treatment: 'natural',
+    },
+    {
+      label: 'vocal+inst (mono inst longer), presence-band ducking',
+      vocal: makeStem(2, sr * 6 + 5, sr, 9, 1.2, 240),
+      inst: makeStem(1, sr * 7 + 333, sr, 10, 1.0, 1500),
+      chain: [{ name: 'ducking', params: { amount: 0.5, lowHz: 1000, highHz: 5000 } }],
       treatment: 'natural',
     },
     {
@@ -247,6 +254,20 @@ async function planFor(targetSr, bitDepth) {
         await api.vmExportYouTubeSegmented(plan, quietStatus(), opts);
         retries += plan.retries || 0;
         assertSameFile(wholeYt, await onlyFile(), `${label} YouTube`);
+
+        // D509: Spotify (-14 LUFS, -1.0 dBTP) and niconico (-15 LUFS), whole vs segmented
+        for (const key of ['spotify', 'niconico']) {
+          const target = api.VM_LOUDNESS_TARGETS[key];
+          const tBase = await api.assembleFullSong(target.ceilingDb, true);
+          const tMastered = await api.masterForYouTube(tBase, quietStatus(), opts.shouldCancel, target);
+          await api.exportBufferAsWav(tMastered, target.suffix, quietStatus(), Object.assign({ finalCeilingDb: target.ceilingDb }, opts));
+          const wholeT = await onlyFile();
+          const tPlan = await planFor(targetSr, bitDepth);
+          await api.vmExportYouTubeSegmented(tPlan, quietStatus(), Object.assign({ target }, opts));
+          retries += tPlan.retries || 0;
+          assertSameFile(wholeT, await onlyFile(), `${label} ${key}`);
+          cases++;
+        }
 
         // Premaster
         const raw = await api.assembleFullSongUnmastered();

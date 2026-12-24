@@ -4,17 +4,34 @@
 // YouTube向け最終マスタリング。
 // 目標はIntegrated -14 LUFS / True Peak -1.0 dBTP。
 // MIXそのもののEQ/コンプ/FXは変えず、最終ラウドネスと天井だけを調整する。
-async function masterForYouTube(buffer, statusEl, shouldCancel) {
-  const targetLufs = -14.0;
+// D509: the same mastering for other posting targets. Only targets with a
+// published loudness reference:
+//  - YouTube: -14 LUFS (the app's long-standing target), -1.5 dBTP.
+//  - Spotify: -14 LUFS (ITU-R BS.1770) and true peak below -1 dBTP, from
+//    Spotify for Artists, "Loudness normalization on Spotify".
+//  - niconico: -15 LUFS (EBU R 128 / ITU-R BS.1770-3), from niconico's
+//    announcement of its loudness normalization (Jan 2020, as reported by
+//    AV Watch); niconico said the value may change. -1.5 dBTP as YouTube.
+// A target only lowers a louder master to its level; quieter mixes are raised
+// only as far as the true peak allows (+1 dB of extra limiting at most).
+const VM_LOUDNESS_TARGETS = Object.freeze({
+  youtube: Object.freeze({ lufs: -14, ceilingDb: -1.5, label: 'YouTube', suffix: 'youtube_master', stage: 'Export YouTube' }),
+  spotify: Object.freeze({ lufs: -14, ceilingDb: -1.0, label: 'Spotify・音楽配信', suffix: 'spotify_master', stage: 'Export Spotify' }),
+  niconico: Object.freeze({ lufs: -15, ceilingDb: -1.5, label: 'ニコニコ動画', suffix: 'niconico_master', stage: 'Export niconico' }),
+});
+
+async function masterForYouTube(buffer, statusEl, shouldCancel, target) {
+  target = target || VM_LOUDNESS_TARGETS.youtube;
+  const targetLufs = target.lufs;
   // Keep additional mastering limiting shallow: forcing -14 LUFS on an already
   // peak-limited mix can produce audible distortion despite a safe true peak.
-  const ceilingDb = -1.5;
+  const ceilingDb = target.ceilingDb;
   const maxAdditionalLimitingDb = 1.0;
   const channels = [];
   for (let ch = 0; ch < buffer.numberOfChannels; ch++) channels.push(buffer.getChannelData(ch));
 
   if (statusEl) {
-    statusEl.textContent = 'YouTube用マスタリング: LUFSを測定中...';
+    statusEl.textContent = `${target.label}用マスタリング: LUFSを測定中...`;
     statusEl.className = 'status-line busy';
   }
   await yieldToBrowser();
@@ -39,7 +56,7 @@ async function masterForYouTube(buffer, statusEl, shouldCancel) {
   const loudnessLimited = gainDb > maxSafeBoostDb;
   gainDb = Math.min(gainDb, maxSafeBoostDb);
 
-  if (statusEl) statusEl.textContent = `YouTube用マスタリング: ${gainDb >= 0 ? '+' : ''}${gainDb.toFixed(1)}dB調整中...`;
+  if (statusEl) statusEl.textContent = `${target.label}用マスタリング: ${gainDb >= 0 ? '+' : ''}${gainDb.toFixed(1)}dB調整中...`;
   let gained = await applyBufferGainInPlaceCooperative(buffer, gainDb, shouldCancel);
 
   if (typeof shouldCancel === 'function' && shouldCancel()) {
@@ -48,7 +65,7 @@ async function masterForYouTube(buffer, statusEl, shouldCancel) {
     throw err;
   }
 
-  if (statusEl) statusEl.textContent = 'YouTube用マスタリング: True Peak -1.5dBTPへ調整中...';
+  if (statusEl) statusEl.textContent = `${target.label}用マスタリング: True Peak ${ceilingDb.toFixed(1)}dBTPへ調整中...`;
   // The full mix was already lookahead-limited at assembly. Avoid another
   // full-song limiter pass; correct only any remaining true-peak overshoot.
   let mastered = (await enforcePostResampleTruePeakCeiling(gained, ceilingDb, shouldCancel)).buffer;
@@ -73,8 +90,8 @@ async function masterForYouTube(buffer, statusEl, shouldCancel) {
 
   if (statusEl) {
     statusEl.textContent = isFinite(finalLufs)
-      ? `YouTube用マスタリング完了: 約 ${finalLufs.toFixed(1)} LUFS / True Peak ≤ -1.5 dBTP${loudnessLimited ? '（音割れ防止のため音圧上昇を制限）' : ''}`
-      : 'YouTube用マスタリング完了';
+      ? `${target.label}用マスタリング完了: 約 ${finalLufs.toFixed(1)} LUFS / True Peak ≤ ${ceilingDb.toFixed(1)} dBTP${loudnessLimited ? '（音割れ防止のため音圧上昇を制限）' : ''}`
+      : `${target.label}用マスタリング完了`;
     statusEl.className = 'status-line';
   }
   return mastered;

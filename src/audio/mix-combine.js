@@ -40,7 +40,7 @@ function gatedRmsDb(samples, sr, frameMs) {
    合計音量を考慮していなかったため、ハモリを重ねるとさらに大きくなっていた。
    ここでは「Vocal+Harmonyの合計」と伴奏を比べ、常に目標値ぴったりへ合わせる。
    これでどのプリセットの組み合わせでも一貫したバランスになる
-   (手動での微調整はPreviewタブの最終音量調整で従来通り行える)。 */
+   (手動での微調整は「聴きくらべ」の最終音量調整で従来通り行える)。 */
 
 function gatedRmsDbFromAudioBuffer(buffer, sr, frameMs) {
   if (!buffer) return -Infinity;
@@ -198,12 +198,62 @@ async function gatedRmsDbFromAudioBufferCooperative(buffer, sr, frameMs) {
   return dbfs(Math.sqrt(sumSq / count));
 }
 
+// D503: the same gated RMS (100 ms frames, frames within 40 dB of the peak),
+// measured on the K-weighted signal (ITU-R BS.1770 shelf and low cut, the
+// filters the LUFS meter uses), so the vocal/instrumental balance follows
+// loudness as heard: an instrumental's sub-bass no longer counts as loud as
+// its mids, and a bright vocal no longer counts quieter than it sounds. One
+// pass: the frame sums are kept (one number per 100 ms) and gated at the end
+// against the weighted peak.
+async function vmKWeightedGatedRmsDbCooperative(buffer, sr, frameMs) {
+  if (!buffer) return -Infinity;
+  frameMs = frameMs || 100;
+  sr = sr || buffer.sampleRate;
+  const frameSize = Math.max(1, Math.round(sr * frameMs / 1000));
+  const a = buffer.getChannelData(0);
+  const b = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : null;
+  const length = buffer.length;
+  const frames = Math.floor(length / frameSize);
+  if (frames < 1) return gatedRmsDbFromAudioBufferCooperative(buffer, sr, frameMs);
+  const { stage1: c1, stage2: c2 } = kWeightingCoeffs(sr);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0, u1 = 0, u2 = 0, w1 = 0, w2 = 0;
+  const sums = new Float64Array(frames);
+  let peak = 0, total = 0;
+  for (let f = 0; f < frames; f++) {
+    let frameSum = 0;
+    for (let i = f * frameSize, end = i + frameSize; i < end; i++) {
+      const x0 = b ? (a[i] + b[i]) / 2 : a[i];
+      const y0 = c1.b0 * x0 + c1.b1 * x1 + c1.b2 * x2 - c1.a1 * y1 - c1.a2 * y2;
+      x2 = x1; x1 = x0; y2 = y1; y1 = y0;
+      const w0 = c2.b0 * y0 + c2.b1 * u1 + c2.b2 * u2 - c2.a1 * w1 - c2.a2 * w2;
+      u2 = u1; u1 = y0; w2 = w1; w1 = w0;
+      const v = Math.abs(w0);
+      if (v > peak) peak = v;
+      frameSum += w0 * w0;
+    }
+    sums[f] = frameSum;
+    total += frameSum;
+    if ((f & 31) === 31) await yieldToBrowserIfDue();
+  }
+  const gate = peak * Math.pow(10, -40 / 20);
+  let sumSq = 0, count = 0;
+  for (let f = 0; f < frames; f++) {
+    if (Math.sqrt(sums[f] / frameSize) > gate) { sumSq += sums[f]; count += frameSize; }
+  }
+  if (count === 0) return dbfs(Math.sqrt(total / Math.max(1, frames * frameSize)));
+  return dbfs(Math.sqrt(sumSq / count));
+}
+
 async function finalizeVocalLevelAgainstInstrumental(vocalBuffer, sr, manualTrimDb) {
   if (!state.instBuffer) return vocalBuffer;
   // D405: Vocal/InstrumentalともAudioBufferを直接走査する。
   // gated RMSの判定式は既存のまま。解析専用mono配列を常駐させる必要をなくす。
-  const vocalRms = await gatedRmsDbFromAudioBufferCooperative(vocalBuffer, sr);
-  const instRms = await gatedRmsDbFromAudioBufferCooperative(state.instBuffer, sr);
+  const bl = (state.chainRules && state.chainRules.blend) || DEFAULT_MIX_RULES.blend;
+  // D503: hearing-weighted unless the rules ask for the previous flat measure.
+  const measure = bl.weighting === 'flat' || typeof kWeightingCoeffs !== 'function'
+    ? gatedRmsDbFromAudioBufferCooperative : vmKWeightedGatedRmsDbCooperative;
+  const vocalRms = await measure(vocalBuffer, sr);
+  const instRms = await measure(state.instBuffer, sr);
 
   // Harmonyが既にレンダリング済みなら、その音量も合算して「歌全体」として扱う。
   // (ハモリは後段でVocalに足されるため、Vocal単体だけで合わせると
@@ -211,14 +261,13 @@ async function finalizeVocalLevelAgainstInstrumental(vocalBuffer, sr, manualTrim
   let vocalSideRms = vocalRms;
   const harmonyBuf = state.harmonyOnlyFxBuffer || state.harmonyOnlyBuffer;
   if (harmonyBuf) {
-    const harmonyRms = await gatedRmsDbFromAudioBufferCooperative(harmonyBuf, sr);
+    const harmonyRms = await measure(harmonyBuf, sr);
     // dB同士は単純に足せないため、一度リニアのパワーに戻して合算する
     const vPow = Math.pow(10, vocalRms / 10), hPow = Math.pow(10, harmonyRms / 10);
     vocalSideRms = 10 * Math.log10(vPow + hPow);
   }
 
   const diff = vocalSideRms - instRms;
-  const bl = (state.chainRules && state.chainRules.blend) || DEFAULT_MIX_RULES.blend;
   const target = bl.targetVocalToInstDb != null ? bl.targetVocalToInstDb : -4.0;
   const maxAdjust = bl.maxAutoAdjustDb != null ? bl.maxAutoAdjustDb : 12;
   // 目標との差をそのまま埋める(範囲内なら放置、ではなく常に目標へ合わせる)
@@ -279,12 +328,13 @@ async function combineWithInstrumental(buf, ownsBuf) {
     const numCh = instTreated.numberOfChannels;
     // Same multiply either way; writing in place skips one full-length copy.
     const ducked = ownsInst ? instTreated : audioCtx.createBuffer(numCh, instTreated.length, sr);
+    const band = vmCreateDuckBand(numCh, sr, duckingStep.params); // D501: presence band only
     for (let ch = 0; ch < numCh; ch++) {
       const src = instTreated.getChannelData(ch);
       const dst = ducked.getChannelData(ch);
       const n = Math.min(src.length, gainCurve.length);
       for (let i = 0; i < n; i++) {
-        dst[i] = src[i] * gainCurve[i];
+        dst[i] = band ? src[i] + (gainCurve[i] - 1) * vmDuckBandStep(band, ch, src[i]) : src[i] * gainCurve[i];
         if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
       }
       for (let i = n; i < src.length; i++) dst[i] = src[i];

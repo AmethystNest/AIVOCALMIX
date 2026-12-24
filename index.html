@@ -25,7 +25,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles/app.css?v=v107b-d495-hide-retsu-master">
+<link rel="stylesheet" href="./styles/app.css?v=v107r-d510-publish-all">
 
 
 <!-- v80-D5 STATE STABILITY CONTRACT
@@ -41,13 +41,13 @@
   Rejected outer leaf/vine ornament must not be reintroduced.
   UI-only revisions must not alter DSP code paths.
 -->
-<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107b-d495-hide-retsu-master">
+<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107r-d510-publish-all">
 
 
-<script src="./src/ui/hard-reset.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/ui/hard-reset.js?v=v107r-d510-publish-all"></script>
 
 
-<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107b-d495-hide-retsu-master">
+<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107r-d510-publish-all">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AIVOCALMIX">
 <meta property="og:url" content="https://AmethystNest.github.io/AIVOCALMIX/">
@@ -79,30 +79,55 @@
     (このバナーが見えない場合は古いファイルを開いています。最新のダウンロードカードを開き直してください)
   </div>
 
-  <nav class="tabs">
-    <button class="tab-btn active" data-screen="home"><span class="num">00</span>Home</button>
-    <button class="tab-btn" data-screen="upload"><span class="num">01</span>Upload</button>
-    <button class="tab-btn" data-screen="analysis"><span class="num">02</span>Analysis</button>
-    <button class="tab-btn" data-screen="mix"><span class="num">03</span>Mix</button>
-    <button class="tab-btn" data-screen="preview"><span class="num">04</span>Preview</button>
-    <button class="tab-btn" data-screen="fx"><span class="num">05</span>FX</button>
-    <button class="tab-btn" data-screen="export"><span class="num">06</span>Export</button>
+  <!-- D504: three steps (音源 / 仕上げ / 書き出し); the row under them shows the
+       screens of the current step only. Every screen keeps its own section. -->
+  <nav class="steps" aria-label="手順">
+    <button class="step-btn" data-step="source"><span class="step-num">1</span><span class="step-name">音源</span></button>
+    <button class="step-btn" data-step="finish"><span class="step-num">2</span><span class="step-name">仕上げ</span></button>
+    <button class="step-btn" data-step="export"><span class="step-num">3</span><span class="step-name">書き出し</span></button>
+  </nav>
+  <nav class="tabs" aria-label="この手順の画面">
+    <button class="tab-btn active" data-screen="home" data-step="source">はじめる</button>
+    <button class="tab-btn" data-screen="upload" data-step="source">音源と設定</button>
+    <button class="tab-btn" data-screen="analysis" data-step="source">この録音について</button>
+    <button class="tab-btn" data-screen="mix" data-step="finish">仕上げ</button>
+    <button class="tab-btn" data-screen="preview" data-step="finish">聴きくらべ</button>
+    <button class="tab-btn" data-screen="fx" data-step="finish">響き・FX</button>
+    <button class="tab-btn" data-screen="export" data-step="export">書き出し</button>
   </nav>
   <div id="screenNotice" class="caveat" style="display:none; margin-bottom:16px;"></div>
 
   <section class="screen active" data-screen="home">
     <div class="hero">
-      <div class="eyebrow">歌ってみたMIX / QUALITY EDITION</div>
-      <h2>ボーカルを解析し、<br/>必要な処理だけを選んで馴染ませる。</h2>
+      <div class="eyebrow">NEW MIX</div>
       <div class="hero-detail">
         <div class="hero-detail-copy">
-          <p>固定プリセットではなく、音源解析の結果(明るさ・歯擦音・ダイナミクス・伴奏とのマスキング)から
-          「なぜその処理が必要か」を判断してMIXを組み立てます。すべてブラウザ内のWeb Audio APIで
-          実際に処理します(サーバー送信なし)。</p>
+          <h2 class="home-title"><span>音源を</span><span>入れて</span><span>ください</span></h2>
         </div>
         <div class="hero-character-slot" aria-hidden="true">
           <img class="hero-character" src="./assets/home-mascot-d472.png" alt="">
         </div>
+      </div>
+      <!-- D496: Home starts the work directly; each slot loads into the same Upload input. -->
+      <div class="home-start" id="homeStart">
+        <label class="home-slot" data-target="fileVocal">
+          <input type="file" class="home-slot-input" aria-label="ボーカル音源を選ぶ">
+          <svg class="home-slot-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="home-slot-plus" d="M12 5v14M5 12h14"/><path class="home-slot-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span class="home-slot-text"><span class="home-slot-name">ボーカル</span><span class="home-slot-sub" data-default="WAVがおすすめ">WAVがおすすめ</span></span>
+        </label>
+        <label class="home-slot" data-target="fileInst">
+          <input type="file" class="home-slot-input" aria-label="オケ音源を選ぶ">
+          <svg class="home-slot-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="home-slot-plus" d="M12 5v14M5 12h14"/><path class="home-slot-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span class="home-slot-text"><span class="home-slot-name">オケ</span><span class="home-slot-sub" data-default="伴奏の音源">伴奏の音源</span></span>
+        </label>
+        <label class="home-slot" data-target="fileHarmony">
+          <input type="file" class="home-slot-input" aria-label="ハモリ音源を選ぶ">
+          <svg class="home-slot-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="home-slot-plus" d="M12 5v14M5 12h14"/><path class="home-slot-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span class="home-slot-text"><span class="home-slot-name">ハモリ<span class="home-slot-opt">任意</span></span><span class="home-slot-sub" data-default="あれば重ねて調整">あれば重ねて調整</span></span>
+        </label>
+        <button class="primary home-analyze" id="btnHomeAnalyze" disabled>解析する</button>
+        <div class="status-line home-status" id="homeStatus" role="status" aria-live="polite"></div>
+        <p class="home-local-note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>音はこの端末の中だけで処理します</p>
       </div>
       <canvas id="scope"></canvas>
     </div>
@@ -141,7 +166,7 @@
         <h2>ステム別MIX方法</h2>
         <button type="button" class="secondary upload-reset-btn" id="btnResetToDefaults" onclick="return window.vmHardResetDefaultsD43(event)">標準に戻す</button>
       </div>
-      <p class="lead upload-mix-intro">Vocal・Harmony・Instrumentalそれぞれの仕上がり方を選びます。実際の処理内容は解析結果に合わせてMixタブで決定します。</p>
+      <p class="lead upload-mix-intro">Vocal・Harmony・Instrumentalそれぞれの仕上がり方を選びます。実際の処理内容は解析結果に合わせて「仕上げ」で決まります。</p>
 
       <div class="upload-section-kicker">Vocal / 基本MIX</div>
       <div class="fx-row upload-control-card">
@@ -179,11 +204,62 @@
         <span class="sub">超高域のきらめきを足し、中低域のこもりを軽く整理。主に女性ボーカル向け</span>
       </div>
       <div class="fx-row">
+        <label>背景ノイズを減らす</label>
+        <input type="checkbox" id="vocalNoiseReduction">
+        <span class="sub">歌っていない部分から部屋・PCファン・マイクの「サー」「ブーン」という定常ノイズを学習し、最大12dB下げる。
+        完全には消さず、静かな録音では何もしない</span>
+      </div>
+      <div class="fx-row">
+        <label for="vocalPlosive">吹かれ対策</label>
+        <select id="vocalPlosive">
+          <option value="off">しない</option>
+          <option value="light">弱め</option>
+          <option value="standard" selected>標準</option>
+          <option value="strong">強め</option>
+        </select>
+        <span class="sub">マイクに息が当たった「ボッ」という低い音を見つけた所だけ下げます。見つからなければ音は変わりません</span>
+      </div>
+      <div class="fx-row">
+        <label for="vocalTempoDelay">テンポに合わせたディレイ</label>
+        <select id="vocalTempoDelay">
+          <option value="off" selected>しない</option>
+          <option value="1/8">8分</option>
+          <option value="1/8d">付点8分</option>
+          <option value="1/4">4分</option>
+        </select>
+        <select id="vocalTempoDelayAmount" aria-label="ディレイの返りの量">
+          <option value="light">控えめ</option>
+          <option value="standard" selected>標準</option>
+          <option value="more">多め</option>
+        </select>
+        <span class="sub">曲のテンポに合わせて左右に返るエコー。歌っている間は返りを下げ、合間で聞こえるようにします</span>
+      </div>
+      <div class="fx-row">
+        <label for="vocalTempoSource">曲のテンポ</label>
+        <select id="vocalTempoSource">
+          <option value="auto" selected>推定した値</option>
+          <option value="alt">推定の倍・半分</option>
+          <option value="manual">手入力</option>
+        </select>
+        <input type="number" id="vocalTempoBpm" min="40" max="260" step="0.1" value="120" inputmode="decimal" aria-label="テンポ(BPM)" hidden>
+        <span class="sub" id="vocalTempoInfo">解析すると伴奏からテンポを推定して表示します</span>
+      </div>
+      <div class="fx-row">
         <label>ブレス自動処理</label>
         <input type="checkbox" id="vocalBreathControl">
         <span class="sub">通常のブレスはそのまま残し、目立って大きい(-20dBFS超)ブレスだけ控えめに軽減</span>
       </div>
       <div class="fx-row">
+        <label for="vocalSectionStyle">場面ごとの効き方</label>
+        <select id="vocalSectionStyle">
+          <option value="off" selected>しない</option>
+          <option value="light">控えめ</option>
+          <option value="standard">標準</option>
+          <option value="strong">強め</option>
+        </select>
+        <span class="sub">伴奏が厚い所(サビらしい所)は歌を少し前に出し、リバーブとディレイの返りも多めに。薄い所(Aメロ・落ちサビらしい所)は近く、乾いた音に。伴奏の音量からの推定で、曲の構成を読み取るものではありません</span>
+      </div>
+      <div class="fx-row" hidden>
         <label>セクション別自動バランス</label>
         <input type="checkbox" id="vocalSectionBalance">
         <span class="sub">伴奏が密な区間(サビらしい箇所)でボーカルを少し前に、薄い区間(Aメロらしい箇所)で抑える。
@@ -220,7 +296,7 @@
         <input type="checkbox" id="vocalReverbAuto" checked>
         <span class="sub">ONの場合、乾いた録音(残響が少ない)と判定された時にRoom+Plateの並列リバーブ
         (濁り除去EQ付き)を自動で足す。OFFにすると自動MIXでは一切リバーブを足さない
-        (FXタブで手動リバーブをかけることは引き続き可能)</span>
+        (「響き・FX」で手動リバーブをかけることは引き続き可能)</span>
       </div>
       <div class="fx-row">
         <label>厚み用マイクロディレイ</label>
@@ -240,7 +316,7 @@
         <input type="checkbox" id="vocalClipRepair">
         <span class="sub">大きな声で録音した際に波形の頭が潰れて「ガビガビ」歪んでいる箇所を、
         推定で埋め直して軽減します(録音時に失われた音は原理的に完全復元できないため「軽減」です)。
-        Analysisタブでクリップが検出された場合に試してください</span>
+        「この録音について」でクリップが見つかった場合に試してください</span>
       </div>
 
           </div>
@@ -261,6 +337,14 @@
         </select>
       </div>
       <p class="lead" id="uploadHarmonyPresetDesc" style="margin-top:-8px;"></p>
+      <div class="fx-row upload-control-card">
+        <label for="harmonyDeEss">ハモリのサ行</label>
+        <select id="harmonyDeEss" style="flex:1;">
+          <option value="off">そのまま</option>
+          <option value="standard" selected>抑える(標準)</option>
+          <option value="strong">強く抑える</option>
+        </select>
+      </div>
 
       <div class="upload-section-kicker">Instrumental / 伴奏</div>
       <div class="fx-row upload-control-card">
@@ -323,7 +407,7 @@
       </summary>
       <div class="analysis-accordion-body">
         <div id="tags"></div>
-        <p class="lead" style="margin-top:12px;">この特徴をもとに、Mixタブで必要な処理だけを選択します。</p>
+        <p class="lead" style="margin-top:12px;">この特徴をもとに、「仕上げ」で必要な処理だけを選びます。</p>
       </div>
     </details>
 
@@ -332,9 +416,9 @@
 
   <section class="screen" data-screen="mix">
     <div class="panel mix-render-panel">
-      <h2>MIXレンダリング</h2>
-      <p class="lead">Vocal・Harmony(ある場合)・Instrumentalをまとめて処理します。</p>
-      <button class="primary" id="btnRenderMix">Vocal+Harmony+InstrumentalをまとめてMIXレンダリング</button>
+      <h2>仕上げ</h2>
+      <p class="lead">ボーカル・ハモリ(ある場合)・オケをまとめて仕上げます。</p>
+      <button class="primary" id="btnRenderMix">仕上げる</button>
       <div class="mix-activity" id="mixActivity" aria-hidden="true">
         <span>レンダリング処理中</span><i></i><i></i><i></i>
       </div>
@@ -348,6 +432,7 @@
         <div class="task-progress-track"><div class="task-progress-fill" id="mixProgressFill"></div></div>
       </div>
       <div class="completion-banner" id="mixCompletionBanner"></div>
+      <button class="secondary step-next" id="btnToExportStep" hidden>書き出しへ進む</button>
     </div>
 
     <div class="mix-tools-label">
@@ -358,7 +443,7 @@
     <details class="panel mix-accordion">
       <summary>
         <span class="mix-accordion-title">MIXパターン</span>
-        <span class="mix-accordion-sub">Uploadで選択した設定</span>
+        <span class="mix-accordion-sub">「音源と設定」で選んだ内容</span>
       </summary>
       <div class="mix-accordion-body">
         <p class="lead" id="mixPresetDesc" style="margin-top:0;"></p>
@@ -383,14 +468,14 @@
         <span class="mix-accordion-sub">ハモリステム未選択</span>
       </summary>
       <div class="mix-accordion-body">
-        <p class="lead">UploadタブでHarmonyステムを選択すると、Main Vocalに馴染ませる処理を自動で追加します。ハモリ生成ではなく、既存Harmonyステムの馴染ませ処理です。</p>
+        <p class="lead">「音源と設定」でHarmonyステムを選ぶと、Main Vocalに馴染ませる処理を自動で追加します。ハモリ生成ではなく、既存Harmonyステムの馴染ませ処理です。</p>
       </div>
     </details>
 
     <details class="panel mix-accordion" id="harmonyPresetPanel" style="display:none;">
       <summary>
         <span class="mix-accordion-title">Harmonyの馴染ませ方</span>
-        <span class="mix-accordion-sub">Uploadで選択した設定</span>
+        <span class="mix-accordion-sub">「音源と設定」で選んだ内容</span>
       </summary>
       <div class="mix-accordion-body">
         <p class="lead" id="harmonyPresetDesc" style="margin:0;"></p>
@@ -410,7 +495,7 @@
     <details class="panel mix-accordion" id="instProcessPanel">
       <summary>
         <span class="mix-accordion-title">Instrumental処理</span>
-        <span class="mix-accordion-sub" id="instProcessSummary">Uploadで選択した設定</span>
+        <span class="mix-accordion-sub" id="instProcessSummary">「音源と設定」で選んだ内容</span>
       </summary>
       <div class="mix-accordion-body">
         <p class="lead" id="instProcessDesc" style="margin-top:0;"></p>
@@ -425,7 +510,7 @@
     </div>
 
     <div class="panel mix-note-panel">
-      <p class="lead" style="margin:0;">Vocal / Harmonyの最終音量はPreviewタブで調整します。</p>
+      <p class="lead" style="margin:0;">Vocal / Harmonyの最終音量は「聴きくらべ」で調整します。</p>
     </div>
 
     <div class="panel" id="harmonyDiagPanel" style="display:none;">
@@ -455,7 +540,7 @@
         </select>
       </div>
       <p class="lead" id="fxTargetHint" style="margin-top:-8px; color:#A67D84;">
-        Harmonyを選ぶには、先にMixタブで一度「Vocal+Harmony+InstrumentalをまとめてMIXレンダリング」を実行してください。
+        Harmonyを選ぶには、先に「仕上げ」で一度「仕上げる」を押してください。
         実行済みなら、このリストに"Harmony"が自動で追加されます。</p>
       <p class="lead" style="margin-top:-8px;">下記のReverb/Delay/Doublerは、選択したステムだけに適用されます。
       Vocal用とHarmony用でそれぞれ別に設定・レンダリングできます(設定を切り替えて再度レンダリングしてください)。</p>
@@ -485,7 +570,8 @@
         <span class="fx-accordion-sub">反復・余韻</span>
       </summary>
       <div class="fx-accordion-body">
-      <div class="fx-row"><label>Time</label><input type="range" id="fxDelayTime" min="50" max="600" step="10" value="250"><span class="fx-val" id="fxDelayTimeVal">250ms</span></div>
+      <div class="fx-row"><label for="fxDelaySync">テンポに合わせる</label><select id="fxDelaySync"><option value="manual" selected>しない(Timeで指定)</option><option value="1/8">8分</option><option value="1/8d">付点8分</option><option value="1/4">4分</option></select><span class="fx-val" id="fxDelaySyncInfo">テンポ未確定</span></div>
+      <div class="fx-row"><label>Time</label><input type="range" id="fxDelayTime" min="50" max="1000" step="1" value="250"><span class="fx-val" id="fxDelayTimeVal">250ms</span></div>
       <div class="fx-row"><label>Feedback</label><input type="range" id="fxDelayFeedback" min="0" max="0.7" step="0.01" value="0.25"><span class="fx-val" id="fxDelayFeedbackVal">0.25</span></div>
       <div class="fx-row"><label>Mix</label><input type="range" id="fxDelayMix" min="0" max="0.6" step="0.01" value="0.15"><span class="fx-val" id="fxDelayMixVal">0.15</span></div>
       </div>
@@ -645,8 +731,8 @@
     </div>
     <div class="panel">
       <h2>最終音量調整</h2>
-      <p class="lead" style="margin-top:-6px;">Preview画面で聴き比べながら、Vocal/Harmonyの最終的な音量をその場で
-      調整して再レンダリングできます。Mixタブの設定と連動しています(スライダーを動かすとMixタブの選択も更新されます)。
+      <p class="lead" style="margin-top:-6px;">聴き比べながら、Vocal/Harmonyの最終的な音量をその場で
+      調整して再レンダリングできます。「仕上げ」の設定と連動しています(スライダーを動かすと「仕上げ」の選択も更新されます)。
       全処理をやり直すのではなく、音量調整だけを素早く反映します。</p>
       <div class="fx-row">
         <label>Vocal音量</label>
@@ -769,6 +855,8 @@
             <select id="exportFinishMode">
               <option value="normal">通常</option>
               <option value="youtube">YouTube用マスタリング</option>
+              <option value="spotify">Spotify・音楽配信用マスタリング</option>
+              <option value="niconico">ニコニコ動画用マスタリング</option>
             </select>
 <p class="export-mode-desc" id="exportFinishModeDesc">通常: 現在のMIXをTrue Peak確認付きでそのまま書き出します。</p>
           </div>
@@ -819,41 +907,47 @@
 </div>
 </div>
 
-<script src="./src/navigation-guard.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/wav-codec.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/render-memory-preflight.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/analysis/spectrum-core.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/analysis/vocal-analysis.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/dsp/sample-dsp.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/loudness.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/sample-peak.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/hq-resampler.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/true-peak.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/dsp/cooperative-dsp.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/dsp/app-convolver.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/dsp/inplace-preprocess.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/harmony/harmony-analysis.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/dsp/dc-block.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/vocal-render.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/split-mix.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/harmony-render.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/split-harmony.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/export/youtube-master.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/export/premaster.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/export/segmented-export.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/split-assembly.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/lean-copies.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/decision/mix-decision.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/reference/reference-match-v2.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/reference/reference-correction.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/upload-decode.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/audio-session.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/app/core-state.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/ui/progress.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/audio/mix-combine.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/analysis/buffer-spectrum.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/export/device-save.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/render/fx-render.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/navigation-guard.js?v=v107r-d510-publish-all"></script>
+<script src="./src/audio/wav-codec.js?v=v107r-d510-publish-all"></script>
+<script src="./src/audio/render-memory-preflight.js?v=v107r-d510-publish-all"></script>
+<script src="./src/analysis/spectrum-core.js?v=v107r-d510-publish-all"></script>
+<script src="./src/analysis/vocal-analysis.js?v=v107r-d510-publish-all"></script>
+<script src="./src/analysis/tempo.js?v=v107r-d510-publish-all"></script>
+<script src="./src/dsp/sample-dsp.js?v=v107r-d510-publish-all"></script>
+<script src="./src/audio/loudness.js?v=v107r-d510-publish-all"></script>
+<script src="./src/audio/sample-peak.js?v=v107r-d510-publish-all"></script>
+<script src="./src/audio/hq-resampler.js?v=v107r-d510-publish-all"></script>
+<script src="./src/audio/true-peak.js?v=v107r-d510-publish-all"></script>
+<script src="./src/dsp/cooperative-dsp.js?v=v107r-d510-publish-all"></script>
+<script src="./src/dsp/app-convolver.js?v=v107r-d510-publish-all"></script>
+<script src="./src/dsp/section-space.js?v=v107r-d510-publish-all"></script>
+<script src="./src/dsp/tempo-delay.js?v=v107r-d510-publish-all"></script>
+<script src="./src/dsp/plosive.js?v=v107r-d510-publish-all"></script>
+<script src="./src/dsp/noise-reduction.js?v=v107r-d510-publish-all"></script>
+<script src="./src/dsp/inplace-preprocess.js?v=v107r-d510-publish-all"></script>
+<script src="./src/harmony/harmony-analysis.js?v=v107r-d510-publish-all"></script>
+<script src="./src/dsp/dc-block.js?v=v107r-d510-publish-all"></script>
+<script src="./src/render/vocal-render.js?v=v107r-d510-publish-all"></script>
+<script src="./src/render/split-mix.js?v=v107r-d510-publish-all"></script>
+<script src="./src/render/mix-ordered.js?v=v107r-d510-publish-all"></script>
+<script src="./src/render/harmony-render.js?v=v107r-d510-publish-all"></script>
+<script src="./src/render/split-harmony.js?v=v107r-d510-publish-all"></script>
+<script src="./src/export/youtube-master.js?v=v107r-d510-publish-all"></script>
+<script src="./src/export/premaster.js?v=v107r-d510-publish-all"></script>
+<script src="./src/export/segmented-export.js?v=v107r-d510-publish-all"></script>
+<script src="./src/render/split-assembly.js?v=v107r-d510-publish-all"></script>
+<script src="./src/render/lean-copies.js?v=v107r-d510-publish-all"></script>
+<script src="./src/decision/mix-decision.js?v=v107r-d510-publish-all"></script>
+<script src="./src/reference/reference-match-v2.js?v=v107r-d510-publish-all"></script>
+<script src="./src/reference/reference-correction.js?v=v107r-d510-publish-all"></script>
+<script src="./src/audio/upload-decode.js?v=v107r-d510-publish-all"></script>
+<script src="./src/audio/audio-session.js?v=v107r-d510-publish-all"></script>
+<script src="./src/app/core-state.js?v=v107r-d510-publish-all"></script>
+<script src="./src/ui/progress.js?v=v107r-d510-publish-all"></script>
+<script src="./src/audio/mix-combine.js?v=v107r-d510-publish-all"></script>
+<script src="./src/analysis/buffer-spectrum.js?v=v107r-d510-publish-all"></script>
+<script src="./src/export/device-save.js?v=v107r-d510-publish-all"></script>
+<script src="./src/render/fx-render.js?v=v107r-d510-publish-all"></script>
 <script id="app-script">
 /* BUILD 2026-retsu-vocalmix-v80-D6-error-boundary */
 /* =========================================================
@@ -925,11 +1019,14 @@ function estimateMixPreprocessPeakMemory(buffer, chain) {
   // Current implementations' simultaneous working-set upper bounds.
   if (names.has('deEsser') || names.has('dynamicEQ')) multiplier = Math.max(multiplier, 3.0);
   if (names.has('sibilanceAwareExciter')) multiplier = Math.max(multiplier, 4.0);
-  if (names.has('compressor') || names.has('gainRider') || names.has('expander') ||
-      names.has('clickReduction') || names.has('breathControl') ||
+  if (names.has('compressor') || names.has('gainRider') || names.has('expander') || names.has('inputLevel') || names.has('noiseReduction') ||
+      names.has('clickReduction') || names.has('breathControl') || names.has('plosiveRepair') ||
       names.has('reverbTailGate') || names.has('clipRepair')) {
     multiplier = Math.max(multiplier, 2.0);
   }
+  // The chain-ordered Mix (src/render/mix-ordered.js) keeps one full-length
+  // working buffer besides the steps' own copies and the graph's buffers.
+  if (globalThis.VM_LEGACY_MIX_ORDER !== true) multiplier += 1.0;
 
   // JS engine / AudioBuffer bookkeeping margin, plus the end check's piece
   // (renderChain renders the end of the Mix again; see split-mix.js).
@@ -987,6 +1084,7 @@ function planMixVocalRender(buffer, chain) {
 // seam that does not match (or an engine that cannot split) starts over on
 // the usual path when that fits; otherwise the error is reported.
 async function renderMixVocal(vocalL, vocalR, sr, chain, plan, onPrepStep) {
+  if (globalThis.VM_LEGACY_MIX_ORDER !== true) return renderMixVocalOrdered(vocalL, vocalR, sr, chain, plan, onPrepStep);
   if (plan.split) {
     const deEsserBefore = chain.map((s) => vmPrecisionDeEsserApplied.has(s));
     const compBefore = chain.map((s) => vmPrecisionCompressorApplied.has(s));
@@ -1010,6 +1108,27 @@ async function renderMixVocal(vocalL, vocalR, sr, chain, plan, onPrepStep) {
   const preprocessedVocal = await runVMStage('Mix', 'Vocal前処理', () => applyPreProcessingSteps(vocalL, vocalR, sr, chain, onPrepStep));
   await taskProgressUpdate('mix', 15, 'Vocal処理チェーンをレンダリング中');
   return await runVMStage('Mix', 'Vocalチェーン', () => renderChain(preprocessedVocal.left, preprocessedVocal.right, sr, chain));
+}
+
+// The Mix Vocal chain in its decided order (src/render/mix-ordered.js).
+async function renderMixVocalOrdered(vocalL, vocalR, sr, chain, plan, onPrepStep) {
+  if (plan.split) {
+    try {
+      return await runVMStage('Mix', 'Vocalチェーン', () => vmRenderMixVocalOrdered(vocalL, vocalR, sr, chain, {
+        split: true,
+        onPrepStep,
+        onProgress: (f) => taskProgressUpdate('mix', 15 + Math.min(1, f) * 28, 'Vocal処理チェーンを分割レンダリング中'),
+      }));
+    } catch (e) {
+      const code = (e && e.code) || (e && e.cause && e.cause.code);
+      if (!plan.usualFits || (code !== 'VM_SPLIT_MIX_MISMATCH' && code !== 'VM_SPLIT_MIX_UNSUPPORTED')) throw e;
+      console.warn('[split-mix/fallback-usual]', code);
+    }
+  }
+  return runVMStage('Mix', 'Vocalチェーン', () => vmRenderMixVocalOrdered(vocalL, vocalR, sr, chain, {
+    onPrepStep,
+    onProgress: (f) => taskProgressUpdate('mix', 15 + Math.min(1, f) * 28, 'Vocal処理チェーンをレンダリング中'),
+  }));
 }
 
 function withRenderGuard(buttonIds, fn) {
@@ -1480,7 +1599,7 @@ function renderHistoryList() {
   const el = document.getElementById('renderHistoryList');
   if (!el) return;
   if (state.renderHistory.length === 0) {
-    el.innerHTML = '<p class="lead">まだレンダリング結果がありません。Mix/FXタブでレンダリングすると、ここに比較用として並びます。</p>';
+    el.innerHTML = '<p class="lead">まだレンダリング結果がありません。「仕上げる」や「響き・FX」でレンダリングすると、ここに比較用として並びます。</p>';
     return;
   }
   el.innerHTML = state.renderHistory.map((item, i) => `
@@ -1528,7 +1647,7 @@ function renderLatestProcessSummary() {
   if (!el) return;
   const info = state.latestRenderSummary;
   if (!info) {
-    el.innerHTML = '<p class="lead">まだMixレンダリング結果がありません。Mixタブでレンダリングすると、ここに処理内容を保持します。</p>';
+    el.innerHTML = '<p class="lead">まだ仕上げの結果がありません。「仕上げる」を押すと、ここに処理内容を残します。</p>';
     return;
   }
   const vocalTrim = `${info.vocalTrimDb >= 0 ? '+' : ''}${Number(info.vocalTrimDb || 0).toFixed(1)}dB`;
@@ -1539,7 +1658,7 @@ function renderLatestProcessSummary() {
       <div>最新レンダリング: ${info.label || 'Mix'}</div>
       <div>時刻: ${renderedAt}${info.sourceScreen ? ` / 起点: ${info.sourceScreen}` : ''}</div>
       <div>最終音量: Vocal ${vocalTrim}${info.hasHarmony ? ` / Harmony ${harmonyTrim}` : ''}</div>
-      <div>※ 一瞬だけ表示されていた進捗内容は、Mixタブの処理チェーンと同じ系統の情報です。ここでは最新結果を残します。</div>
+      <div>※ 一瞬だけ表示されていた進捗内容は、「仕上げ」の処理チェーンと同じ系統の情報です。ここでは最新結果を残します。</div>
     </div>
     <div class="process-group">
       <h3>Vocal処理チェーン</h3>
@@ -1788,12 +1907,12 @@ function drawAudioBufferWave(canvas, buffer, color) {
 // (以前はタブ自体をdisabledにしていたが、「タブが存在しない」ように見える
 // という指摘を受け、常にタップ可能にして中で案内する方式に変更した)。
 function screenReadiness(name) {
-  if (name === 'analysis' && !state.vocalAnalysis) return '先にUploadタブでVocal/Instrumentalをアップロードし、「解析する」を実行してください。';
-  if (name === 'mix' && !state.chain) return '先にAnalysisタブで解析を完了してください。';
-  if (name === 'fx' && !state.mixedBuffer) return '先にMixタブで「このチェーンをレンダリング」を実行してください。';
+  if (name === 'analysis' && !state.vocalAnalysis) return '先に「音源」でボーカルとオケを入れて「解析する」を押してください。';
+  if (name === 'mix' && !state.chain) return '先に「音源」で解析を完了してください。';
+  if (name === 'fx' && !state.mixedBuffer) return '先に「仕上げ」で「仕上げる」を押してください。';
   if ((name === 'preview' || name === 'export') && !getLatestSongBuffer() && typeof vmLatestSongPendingMessage === 'function' && vmLatestSongPendingMessage()) return vmLatestSongPendingMessage();
-  if (name === 'preview' && !getLatestSongBuffer()) return 'まだ何もレンダリングされていません。先にMixタブで「このチェーンをレンダリング」を実行してください(レンダリング後、自動的にこのPreviewタブでBefore/Afterの再生比較ができるようになります)。';
-  if (name === 'export' && !getLatestSongBuffer()) return 'まだ何もレンダリングされていません。先にMixタブでレンダリングしてください。';
+  if (name === 'preview' && !getLatestSongBuffer()) return 'まだ何も仕上げていません。先に「仕上げ」で「仕上げる」を押してください(押したあと、ここで元の音と仕上げ後を聴きくらべられます)。';
+  if (name === 'export' && !getLatestSongBuffer()) return 'まだ何もレンダリングされていません。先に「仕上げ」で「仕上げる」を押してください。';
   return null;
 }
 
@@ -1852,6 +1971,7 @@ function showScreen(name) {
   document.body.dataset.screen = name;
   document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('active', el.dataset.screen === name));
   document.querySelectorAll('.tab-btn').forEach((el) => el.classList.toggle('active', el.dataset.screen === name));
+  if (typeof vmSyncStepNav === 'function') vmSyncStepNav(name);
 
   // Remove helper class after the one-shot entrance completes.
   if (enteredScreen) {
@@ -1905,6 +2025,54 @@ function showScreen(name) {
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => showScreen(btn.dataset.screen));
 });
+
+// D504: the three steps. A step opens the screen last shown in it (or its
+// first useful one); the sub-tab row shows only the current step's screens
+// and hides itself when the step has a single screen. A step reads done
+// once its result exists (analysis for 音源, a rendered Mix for 仕上げ).
+const VM_STEP_SCREENS = { source: ['home', 'upload', 'analysis'], finish: ['mix', 'preview', 'fx'], export: ['export'] };
+const vmLastScreenOfStep = {};
+function vmStepOfScreen(name) {
+  for (const [step, screens] of Object.entries(VM_STEP_SCREENS)) if (screens.includes(name)) return step;
+  return 'source';
+}
+function vmSyncStepNav(name) {
+  const step = vmStepOfScreen(name);
+  vmLastScreenOfStep[step] = name;
+  const done = {
+    source: !!(state.vocalAnalysis && state.rel),
+    finish: !!state.mixedBuffer,
+    export: false,
+  };
+  document.querySelectorAll('.step-btn').forEach((b) => {
+    const s = b.dataset.step;
+    b.classList.toggle('active', s === step);
+    b.classList.toggle('done', !!done[s] && s !== step);
+    if (s === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+  });
+  const tabs = document.querySelector('nav.tabs');
+  let shown = 0;
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    const inStep = b.dataset.step === step;
+    b.classList.toggle('in-step', inStep);
+    if (inStep) shown++;
+  });
+  if (tabs) tabs.classList.toggle('single', shown < 2);
+  const next = document.getElementById('btnToExportStep');
+  if (next) next.hidden = !done.finish;
+}
+vmSyncStepNav('home');
+document.getElementById('btnToExportStep')?.addEventListener('click', () => showScreen('export'));
+// Opened from the step bar (src/navigation-guard.js handles the click).
+window.vmOpenStep = function vmOpenStep(step) {
+  if (!VM_STEP_SCREENS[step]) return;
+  let target = vmLastScreenOfStep[step];
+  if (!target) {
+    if (step === 'source') target = state.vocalBuffer ? 'upload' : 'home';
+    else target = VM_STEP_SCREENS[step][0];
+  }
+  showScreen(target);
+};
 function enableTab(name) {
   // 以前はここでdisabled=falseにしていたが、タブは常にタップ可能な仕様に変更したため
   // 現在は何もしない(呼び出し箇所は残しているが無害)。
@@ -2062,6 +2230,8 @@ function enableTab(name) {
 
 /* --- Upload --- */
 
+// D496: each Upload input's loader, so the Home start panel can feed the same path.
+const VM_INPUT_LOADERS = {};
 function setupDrop(dropId, inputId, labelId, waveId, onLoaded, sourceKind, needsMono = true) {
   const drop = document.getElementById(dropId);
   const input = document.getElementById(inputId);
@@ -2190,6 +2360,8 @@ function setupDrop(dropId, inputId, labelId, waveId, onLoaded, sourceKind, needs
     }
   }
 
+  VM_INPUT_LOADERS[inputId] = loadSelectedFile;
+
   drop.addEventListener('click', (event) => {
     // Native file-input clicks bubble to the card; do not reopen the picker.
     if (event.target === input) return;
@@ -2250,6 +2422,61 @@ setupDrop('dropHarmony', 'fileHarmony', 'dropHarmonyLabel', 'waveHarmony', (buf)
   checkHarmonyReady();
 }, 'harmony', false);
 
+// D496: Home start panel. Each slot has its own file input (a real tap opens the
+// picker on iPhone) and hands the file to the Upload input's loader, so loading,
+// checks and memory guards stay the Upload path's. Slot text, loaded/disabled
+// state, the status line and the Analyze button mirror the Upload screen.
+(function vmSetupHomeStart() {
+  const root = document.getElementById('homeStart');
+  if (!root) return;
+  const drops = { fileVocal: ['dropVocal', 'dropVocalLabel'], fileInst: ['dropInst', 'dropInstLabel'], fileHarmony: ['dropHarmony', 'dropHarmonyLabel'] };
+  root.querySelectorAll('.home-slot').forEach((slot) => {
+    const target = slot.dataset.target;
+    const input = slot.querySelector('.home-slot-input');
+    const sub = slot.querySelector('.home-slot-sub');
+    const uploadInput = document.getElementById(target);
+    const drop = document.getElementById(drops[target][0]);
+    const label = document.getElementById(drops[target][1]);
+    if (!input || !sub || !uploadInput || !drop || !label) return;
+    const labelDefault = label.textContent;
+    input.addEventListener('click', (event) => { if (uploadInput.disabled) event.preventDefault(); });
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      try { input.value = ''; } catch (_) {}
+      if (file && !uploadInput.disabled && VM_INPUT_LOADERS[target]) VM_INPUT_LOADERS[target](file);
+    });
+    const sync = () => {
+      const text = label.textContent;
+      sub.textContent = text === labelDefault ? sub.dataset.default : text;
+      slot.classList.toggle('loaded', drop.classList.contains('loaded'));
+      slot.classList.toggle('disabled', !!uploadInput.disabled);
+      input.disabled = !!uploadInput.disabled;
+    };
+    new MutationObserver(sync).observe(label, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(sync).observe(drop, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(sync).observe(uploadInput, { attributes: true, attributeFilter: ['disabled'] });
+    sync();
+  });
+  const uploadStatus = document.getElementById('uploadStatus');
+  const homeStatus = document.getElementById('homeStatus');
+  if (uploadStatus && homeStatus) {
+    const syncStatus = () => {
+      homeStatus.textContent = uploadStatus.textContent;
+      homeStatus.className = 'home-status ' + uploadStatus.className;
+    };
+    new MutationObserver(syncStatus).observe(uploadStatus, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    syncStatus();
+  }
+  const analyze = document.getElementById('btnAnalyze');
+  const homeAnalyze = document.getElementById('btnHomeAnalyze');
+  if (analyze && homeAnalyze) {
+    const syncAnalyze = () => { homeAnalyze.disabled = !!analyze.disabled; };
+    new MutationObserver(syncAnalyze).observe(analyze, { attributes: true, attributeFilter: ['disabled'] });
+    syncAnalyze();
+    homeAnalyze.addEventListener('click', () => { if (!analyze.disabled) analyze.click(); });
+  }
+})();
+
 /* --- Analysis --- */
 function meterHtml(label, value, warn) {
   return `<div class="meter"><div class="label">${label}</div><div class="value${warn ? ' warn' : ''}">${value}</div></div>`;
@@ -2276,6 +2503,14 @@ function formatStepParams(step) {
       parts.push(`Threshold ${p.thresholdDb.toFixed(0)}dB`, `Ratio ${p.ratio.toFixed(1)}:1`, `Mix ${(p.mix * 100).toFixed(0)}%`); break;
     case 'expander':
       parts.push(`Threshold ${p.thresholdDb.toFixed(0)}dB`, `Ratio ${p.ratio.toFixed(1)}:1`, `Attack ${p.attackMs}ms`, `Release ${p.releaseMs}ms`); break;
+    case 'tempoDelay':
+      parts.push(`${p.bpm} BPM`, `${({ '1/8': '8分', '1/8d': '付点8分', '1/4': '4分' })[p.note]} ${p.timeMs.toFixed(0)}ms`, `Feedback ${p.feedback}`, `Mix ${(p.mix * 100).toFixed(0)}%`, `歌の間 -${p.duckDb}dB`);
+      if (p.sectionWet) parts.push(`場面で返り±${Math.round(p.sectionWet.amount * 100)}%`);
+      break;
+    case 'plosiveRepair':
+      parts.push(`強さ ${({ light: '弱め', standard: '標準', strong: '強め' })[p.mode] || p.mode}`, '吹かれの所だけ低域を下げる'); break;
+    case 'noiseReduction':
+      parts.push(`最大 -${p.reduceDb}dB`, '定常ノイズのみ'); break;
     case 'breathControl':
       parts.push(`しきい値 ${p.tooLoudDb}dBFS超のみ対象`, `軽減後 ${(p.reduceTo * 100).toFixed(0)}%`); break;
     case 'clipRepair':
@@ -2284,12 +2519,16 @@ function formatStepParams(step) {
       parts.push(`ピークから${p.thresholdDropDb}dB超下降で発動`, `軽減後 ${(p.reduceTo * 100).toFixed(0)}%`, `Attack ${p.attackMs}ms / Release ${p.releaseMs}ms`); break;
     case 'transientBoost':
       parts.push(`最大 +${p.boostDb}dB`, 'アタック検出時のみ'); break;
+    case 'inputLevel':
+    case 'outputLevel':
     case 'gain':
       parts.push(`${p.gainDb >= 0 ? '+' : ''}${p.gainDb.toFixed(1)}dB`); break;
     case 'dynamicEQ':
       parts.push(`Freq ${Math.round(p.freqHz)}Hz`, `Q ${p.q}`, `最大カット ${p.maxCutDb}dB`); break;
     case 'reverb':
-      parts.push(`Mix ${(p.mix * 100).toFixed(0)}%(Room60/Plate40)`, `Decay ${p.decay.toFixed(2)}s`, `Predelay ${Math.round(p.predelayMs)}ms`, '濁り除去EQ付き'); break;
+      parts.push(`Mix ${(p.mix * 100).toFixed(0)}%(Room60/Plate40)`, `Decay ${p.decay.toFixed(2)}s`, `Predelay ${Math.round(p.predelayMs)}ms`, '濁り除去EQ付き');
+      if (p.sectionWet) parts.push(`場面で返り±${Math.round(p.sectionWet.amount * 100)}%`);
+      break;
     case 'shortDelay':
       parts.push(`Time ${p.timeMs}ms`, `Feedback ${(p.feedback * 100).toFixed(0)}%`, `Mix ${(p.mix * 100).toFixed(0)}%`); break;
     case 'thickenDelay':
@@ -2301,7 +2540,7 @@ function formatStepParams(step) {
     case 'saturation':
       parts.push(`Drive ${(p.drive * 100).toFixed(0)}%`, p.asymmetric ? '非対称(倍音多め)' : '対称'); break;
     case 'ducking':
-      parts.push(`Amount ${(p.amount * 100).toFixed(0)}%`); break;
+      parts.push(`Amount ${(p.amount * 100).toFixed(0)}%`, p.lowHz && p.highHz ? `${p.lowHz}-${p.highHz}Hz帯のみ` : '全帯域'); break;
     case 'sectionBalance':
       parts.push(`窓 ${p.windowSec}秒`, `濃い区間 +${p.boostDb}dB`, `薄い区間 ${p.cutDb}dB`); break;
     case 'stereoWiden':
@@ -2368,6 +2607,22 @@ document.getElementById('btnAnalyze').addEventListener('click', async () => {
     })
   );
 
+  // D507: 場面ごとの効き方のための区間推定(6秒ごとの伴奏のエネルギー)。
+  try {
+    state.sectionTargets = vmSectionWindowTargets(state.instSamples, sr, 6);
+  } catch (sectionErr) {
+    console.warn('[Analyze: sections]', sectionErr);
+    state.sectionTargets = null;
+  }
+  // D506: 伴奏からテンポを推定(テンポに合わせたディレイ用)。失敗しても解析は続ける。
+  try {
+    state.tempo = await runVMStage('Analyze', 'テンポ推定', () => vmEstimateTempo(state.instSamples, sr));
+  } catch (tempoErr) {
+    console.warn('[Analyze: tempo]', tempoErr);
+    state.tempo = null;
+  }
+  vmUpdateTempoInfo();
+
   // D212: Vocal解析 + 伴奏との相対解析が正常完了した時点を「解析本体の成功」とする。
   // 以降は表示生成・Harmony補助解析・画面遷移なので、そこで失敗しても
   // Vocal/Instrumental解析結果を失敗扱いに戻さない。
@@ -2406,7 +2661,7 @@ document.getElementById('btnAnalyze').addEventListener('click', async () => {
       clipNotice.style.display = 'block';
       clipNotice.innerHTML = `⚠ 録音時に波形が潰れている箇所(クリップ)を${clipInfo.runs.length}箇所検出しました` +
         `(全体の${clipPercent.toFixed(2)}%)。大きな声の部分が「ガビガビ」歪んで聴こえる原因になります。` +
-        `<br>Uploadタブの「クリップ修復」をONにすると軽減できます` +
+        `<br>「音源と設定」の「クリップ修復」をONにすると軽減できます` +
         `(録音時に失われた音は原理的に完全復元できないため、あくまで軽減です)。` +
         `<br>可能であれば、録音時の入力音量を下げて録り直すのが最も確実です。`;
     } else {
@@ -2661,11 +2916,48 @@ function updateMixRenderPlan() {
   }
 }
 
+// D506: テンポに合わせたディレイの設定(画面の選択 + 解析で推定したテンポ)。
+function vmSelectedTempoBpm() {
+  const srcEl = document.getElementById('vocalTempoSource');
+  const source = srcEl ? srcEl.value : 'auto';
+  if (source === 'manual') {
+    const v = parseFloat((document.getElementById('vocalTempoBpm') || {}).value);
+    return Number.isFinite(v) ? v : null;
+  }
+  const t = state.tempo;
+  if (!t) return null;
+  return source === 'alt' && t.alternative ? t.alternative : t.bpm;
+}
+function vmTempoDelaySetting() {
+  const noteEl = document.getElementById('vocalTempoDelay');
+  const amountEl = document.getElementById('vocalTempoDelayAmount');
+  return { note: noteEl ? noteEl.value : 'off', amount: amountEl ? amountEl.value : 'standard', bpm: vmSelectedTempoBpm() };
+}
+function vmUpdateTempoInfo() {
+  const info = document.getElementById('vocalTempoInfo');
+  const srcEl = document.getElementById('vocalTempoSource');
+  const bpmEl = document.getElementById('vocalTempoBpm');
+  if (bpmEl && srcEl) bpmEl.hidden = srcEl.value !== 'manual';
+  if (!info) return;
+  const t = state.tempo;
+  if (srcEl && srcEl.value === 'manual') {
+    info.textContent = '入力したテンポを使います';
+  } else if (!t) {
+    info.textContent = state.vocalAnalysis ? 'テンポを推定できませんでした。手入力で指定できます' : '解析すると伴奏からテンポを推定して表示します';
+  } else {
+    info.textContent = `推定 ${t.bpm} BPM` + (t.alternative ? `(${t.alternative} BPMの可能性もあります)` : '');
+  }
+  const fxInfo = document.getElementById('fxDelaySyncInfo');
+  const bpm = vmSelectedTempoBpm();
+  if (fxInfo) fxInfo.textContent = bpm ? `${bpm} BPM` : 'テンポ未確定';
+}
+
 function updateMixChainDisplay() {
   const presetKey = document.getElementById('mixPreset').value;
   const distanceKey = document.getElementById('vocalDistance').value;
   const airEnhanceOn = document.getElementById('vocalAirEnhance').checked;
-  const sectionBalanceOn = document.getElementById('vocalSectionBalance').checked;
+  const sectionStyle = (document.getElementById('vocalSectionStyle') || {}).value || 'off';
+  const sectionBalanceOn = sectionStyle !== 'off';
   const breathControlOn = document.getElementById('vocalBreathControl').checked;
   const duckingOn = document.getElementById('vocalDucking').checked;
   const multibandOn = document.getElementById('vocalMultiband').checked;
@@ -2675,11 +2967,13 @@ function updateMixChainDisplay() {
   const thickenDelayOn = document.getElementById('vocalThickenDelay').checked;
   const reverbTailGateOn = document.getElementById('vocalReverbTailGate').checked;
   const clipRepairOn = document.getElementById('vocalClipRepair').checked;
+  const noiseReductionOn = document.getElementById('vocalNoiseReduction').checked;
   document.getElementById('mixPresetDesc').textContent =
     MIX_PRESETS[presetKey].desc + (distanceKey !== 'natural' ? ' / ' + DISTANCE_PRESETS[distanceKey].desc : '') +
     (airEnhanceOn ? ' / 透明感(Air)を追加' : '') +
+    (noiseReductionOn ? ' / 背景ノイズを軽減' : '') +
     (breathControlOn ? ' / ブレス自動処理を追加' : '') +
-    (sectionBalanceOn ? ' / セクション別自動バランスを追加' : '') +
+    (sectionBalanceOn ? ' / 場面ごとの効き方(' + ({ light: '控えめ', standard: '標準', strong: '強め' })[sectionStyle] + ')' : '') +
     (duckingOn ? ' / ダッキングを常時有効化' : '') +
     (multibandOn ? ' / マルチバンドコンプレッション' : '') +
     (parallelCompOn ? ' / パラレルコンプレッション' : '') +
@@ -2690,7 +2984,14 @@ function updateMixChainDisplay() {
   const detailLines = formatPresetDetail(presetKey);
   const detailEl = document.getElementById('mixPresetDetailList');
   if (detailEl) detailEl.innerHTML = detailLines.map((l) => `<li>${l}</li>`).join('');
-  const rules = getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalanceOn, breathControlOn, duckingOn, multibandOn, parallelCompOn, recordingSourceOn, reverbAutoOn, thickenDelayOn, reverbTailGateOn, clipRepairOn);
+  const plosiveEl = document.getElementById('vocalPlosive');
+  const rules = Object.assign({}, getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalanceOn, breathControlOn, duckingOn, multibandOn, parallelCompOn, recordingSourceOn, reverbAutoOn, thickenDelayOn, reverbTailGateOn, clipRepairOn, noiseReductionOn),
+    { plosiveRepair: { mode: plosiveEl ? plosiveEl.value : 'standard' }, tempoDelay: vmTempoDelaySetting() });
+  if (sectionBalanceOn) {
+    // D507: 強さごとの量。標準は従来の+1.5/-0.5dB。
+    const strength = { light: { boostDb: 1.0, cutDb: -0.5, space: 0.15 }, standard: { boostDb: 1.5, cutDb: -0.5, space: 0.3 }, strong: { boostDb: 2.5, cutDb: -1.5, space: 0.5 } }[sectionStyle] || {};
+    rules.sectionBalance = Object.assign({}, rules.sectionBalance, strength, state.sectionTargets ? { targets: state.sectionTargets } : {});
+  }
   // 効果が重なる組み合わせを選んだ場合、getMixRulesForPresetが自動で
   // 釣り合いを取った上で、その内容を_adjustmentsに記録している。
   // 何が起きたのかユーザーに見えるよう、Upload/Mix両タブに表示する。
@@ -2765,7 +3066,9 @@ updateInstrumentalProcessDisplay();
 /* D47: 初期表示同期はHARMONY_PRESETS初期化後に実行する。 */
 document.getElementById('vocalAirEnhance').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalSectionBalance').addEventListener('change', updateMixChainDisplay);
+document.getElementById('vocalSectionStyle').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalBreathControl').addEventListener('change', updateMixChainDisplay);
+document.getElementById('vocalNoiseReduction').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalDucking').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalMultiband').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalParallelComp').addEventListener('change', updateMixChainDisplay);
@@ -2774,6 +3077,10 @@ document.getElementById('vocalReverbAuto').addEventListener('change', updateMixC
 document.getElementById('vocalThickenDelay').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalReverbTailGate').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalClipRepair').addEventListener('change', updateMixChainDisplay);
+document.getElementById('vocalPlosive').addEventListener('change', updateMixChainDisplay);
+for (const id of ['vocalTempoDelay', 'vocalTempoDelayAmount', 'vocalTempoSource', 'vocalTempoBpm']) {
+  document.getElementById(id).addEventListener('change', () => { vmUpdateTempoInfo(); updateMixChainDisplay(); vmApplyFxDelaySync(); });
+}
 
 // 「標準に戻す」: D40で専用関数化。
 // D39では複数のchange/inputイベントへ依存していたため、環境によっては
@@ -2783,8 +3090,9 @@ const VM_DEFAULT_UI_SETTINGS = Object.freeze({
   mixPreset:'natural', vocalDistance:'natural',
   vocalAirEnhance:false, vocalBreathControl:false, vocalSectionBalance:false, vocalDucking:false,
   vocalMultiband:false, vocalParallelComp:false, vocalRecordingSource:false, vocalReverbAuto:true,
-  vocalThickenDelay:false, vocalReverbTailGate:false, vocalClipRepair:false,
-  harmonyPreset:'natural', instTreatment:'natural',
+  vocalThickenDelay:false, vocalReverbTailGate:false, vocalClipRepair:false, vocalNoiseReduction:false, vocalPlosive:'standard',
+  vocalTempoDelay:'off', vocalTempoDelayAmount:'standard', vocalTempoSource:'auto', fxDelaySync:'manual', vocalSectionStyle:'off',
+  harmonyPreset:'natural', harmonyDeEss:'standard', instTreatment:'natural',
   fxTarget:'vocal', fxReverbMix:'0.2', fxReverbDecay:'1.2', fxReverbType:'plate',
   fxDoublerOn:false, fxDoublerDepth:'0.4', fxDriveOn:false, fxDriveAmount:'0.12', fxDriveCharacter:'asymmetric'
 });
@@ -2928,13 +3236,14 @@ document.getElementById('btnRenderMix').addEventListener('click', withRenderGuar
     const vocalR = state.vocalBuffer.numberOfChannels > 1 ? state.vocalBuffer.getChannelData(1) : vocalL;
     let prepDone = 0;
     const prepSteps = Math.max(1, state.chain.filter((s) =>
-      ['gainRider','sibilanceAwareExciter','clipRepair','reverbTailGate','expander','clickReduction','dynamicEQ','breathControl'].includes(s.name)
+      ['noiseReduction','inputLevel','gainRider','sibilanceAwareExciter','clipRepair','reverbTailGate','expander','clickReduction','dynamicEQ','breathControl','plosiveRepair'].includes(s.name)
     ).length);
     state.mixedBuffer = await renderMixVocal(vocalL, vocalR, sr, state.chain, mixPlan, () => {
       prepDone++;
       const p = Math.min(14, 2 + (prepDone / prepSteps) * 12);
       const fill = document.getElementById('mixProgressFill');
       const st = VM_PROGRESS_STATE.get('mix');
+      if (st && st.percent >= p) return; // steps after a graph part come later in the bar
       if (fill) fill.style.width = p + '%';
       if (st) st.percent = p;
       refreshTaskProgressMeta('mix');
@@ -3173,6 +3482,21 @@ function bindSlider(id, valId, fmt) {
 bindSlider('fxReverbMix', 'fxReverbMixVal', (v) => v.toFixed(2));
 bindSlider('fxReverbDecay', 'fxReverbDecayVal', (v) => v.toFixed(2) + 's');
 bindSlider('fxDelayTime', 'fxDelayTimeVal', (v) => Math.round(v) + 'ms');
+// D506: FXのディレイ時間を曲のテンポの音符の長さに合わせる(Timeを手で動かすと「しない」に戻す)。
+function vmApplyFxDelaySync() {
+  const sync = document.getElementById('fxDelaySync');
+  const time = document.getElementById('fxDelayTime');
+  if (!sync || !time || sync.value === 'manual') return;
+  const bpm = vmSelectedTempoBpm();
+  if (!bpm) return;
+  const ms = Math.max(Number(time.min), Math.min(Number(time.max), Math.round(vmTempoNoteMs(bpm, sync.value))));
+  time.value = String(ms);
+  time.dispatchEvent(new Event('input', { bubbles: true }));
+}
+document.getElementById('fxDelaySync').addEventListener('change', vmApplyFxDelaySync);
+document.getElementById('fxDelayTime').addEventListener('input', (e) => {
+  if (e.isTrusted) { const sync = document.getElementById('fxDelaySync'); if (sync) sync.value = 'manual'; }
+});
 bindSlider('fxDelayFeedback', 'fxDelayFeedbackVal', (v) => v.toFixed(2));
 bindSlider('fxDelayMix', 'fxDelayMixVal', (v) => v.toFixed(2));
 bindSlider('fxDoublerDepth', 'fxDoublerDepthVal', (v) => v.toFixed(2));
@@ -3194,7 +3518,7 @@ for (const id of [
 
 // v80-D17: FX設定を変更したら旧FX結果だけ無効化し、Mix結果は保持する。
 const VM_FX_INVALIDATE_IDS = Object.freeze([
-  'fxTarget','fxReverbMix','fxReverbDecay','fxReverbType','fxDelayTime','fxDelayFeedback','fxDelayMix',
+  'fxTarget','fxReverbMix','fxReverbDecay','fxReverbType','fxDelaySync','fxDelayTime','fxDelayFeedback','fxDelayMix',
   'fxDoublerOn','fxDoublerDepth','fxDriveOn','fxDriveAmount','fxDriveCharacter','refMatchAmount'
 ]);
 for (const id of VM_FX_INVALIDATE_IDS) {
@@ -3247,7 +3571,7 @@ document.getElementById('btnAnalyzeReference').addEventListener('click', async (
   if (btnAnalyzeRef.dataset.busy === '1' || state.referenceBusy ||
       state.isRendering || state.isAnalyzing || state.isExporting || state.meterBusy || state.activeLoads > 0) return;
   if (!state.referenceBuffer) { statusEl.textContent = '先にリファレンス音源をアップロードしてください'; statusEl.className = 'status-line error'; return; }
-  if (!current) { statusEl.textContent = '先にMixタブでレンダリングしてください'; statusEl.className = 'status-line error'; return; }
+  if (!current) { statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください'; statusEl.className = 'status-line error'; return; }
 
   const generation = ++state.referenceAnalysisGeneration;
   const refRevision = state.referenceRevision;
@@ -3337,7 +3661,7 @@ document.getElementById('btnAnalyzeReference').addEventListener('click', async (
 
     document.getElementById('btnApplyReference').disabled = false;
     const advice = Math.abs(vocalAdjustDb) > 1.5
-      ? `分析完了。ボーカルを${vocalAdjustDb > 0 ? '大きく' : '小さく'}すると近づきます(Previewタブの最終音量調整で${vocalAdjustDb.toFixed(1)}dB程度)`
+      ? `分析完了。ボーカルを${vocalAdjustDb > 0 ? '大きく' : '小さく'}すると近づきます(「聴きくらべ」の最終音量調整で${vocalAdjustDb.toFixed(1)}dB程度)`
       : '分析完了。ボーカルと伴奏の音量バランスはリファレンスに近い状態です';
     statusEl.textContent = advice;
     statusEl.className = 'status-line';
@@ -3476,7 +3800,7 @@ function drawFxRegionWave() {
   if (!buf) {
     ctx.fillStyle = 'rgba(240,223,224,0.35)';
     ctx.font = '11px JetBrains Mono, monospace';
-    ctx.fillText('先にMixタブでレンダリングすると波形が表示されます', 10, h / 2);
+    ctx.fillText('先に「仕上げる」を押すと波形が表示されます', 10, h / 2);
     return;
   }
   const duration = buf.duration;
@@ -3720,12 +4044,12 @@ document.getElementById('btnRenderFx').addEventListener('click', withRenderGuard
     targetAtStart !== document.getElementById('fxTarget').value;
 
   try {
-    if (!state.vocalBuffer || !state.mixedBuffer) throw new Error('先にMixタブでレンダリングしてください');
+    if (!state.vocalBuffer || !state.mixedBuffer) throw new Error('先に「仕上げ」で「仕上げる」を押してください');
     const sr = state.vocalBuffer.sampleRate;
     const target = targetAtStart;
 
     if (target === 'harmony') {
-      if (!state.harmonyOnlyBuffer) throw new Error('先にMixタブでハモリを含めてレンダリングしてください');
+      if (!state.harmonyOnlyBuffer) throw new Error('先にハモリを入れて「仕上げる」を押してください');
       await taskProgressUpdate('fx', 25, 'HarmonyにFXを適用中');
       state.harmonyOnlyFxBuffer = await runVMStage('FX', 'Harmony FX', () => renderFx(state.harmonyOnlyBuffer, sr, fxRenderStale, 'fx-harmony'));
     } else {
@@ -3829,14 +4153,14 @@ const STEM_REVIEW_DISPLAY = { statusId: 'stemReviewStatus', timeId: 'stemReviewT
 document.getElementById('btnPlayVocalOnly').addEventListener('click', () => {
   const buf = getBestVocalSide();
   const statusEl = document.getElementById('stemReviewStatus');
-  if (!buf || buf === state.vocalBuffer) { statusEl.textContent = '先にMixタブでレンダリングしてください'; return; }
+  if (!buf || buf === state.vocalBuffer) { statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください'; return; }
   vmStemReviewHoldsInstCopy = false;
   state.stemReviewCurrentBuffer = buf; state.stemReviewCurrentLabel = 'Vocal単体を再生中(FX適用後・Harmony/伴奏は含まない)';
   playFrom(buf, 0, STEM_REVIEW_DISPLAY, state.stemReviewCurrentLabel);
 });
 document.getElementById('btnPlayHarmonyOnlyFx').addEventListener('click', () => {
   const statusEl = document.getElementById('stemReviewStatus');
-  if (!state.harmonyOnlyBuffer) { statusEl.textContent = '先にMixタブでハモリを含めてレンダリングしてください'; return; }
+  if (!state.harmonyOnlyBuffer) { statusEl.textContent = '先にハモリを入れて「仕上げる」を押してください'; return; }
   const buf = state.harmonyOnlyFxBuffer || state.harmonyOnlyBuffer;
   vmStemReviewHoldsInstCopy = false;
   state.stemReviewCurrentBuffer = buf; state.stemReviewCurrentLabel = 'Harmony単体を再生中(馴染ませ処理(+FX)後・Vocal/伴奏は含まない)';
@@ -4117,7 +4441,8 @@ async function updateHarmonyChainDisplay(options = {}) {
   const resolvedPresetKey = HARMONY_PRESETS[autoResolved.key] && autoResolved.key !== 'auto'
     ? autoResolved.key
     : 'natural';
-  const rules = getHarmonyRulesForPreset(resolvedPresetKey);
+  const deEssEl = document.getElementById('harmonyDeEss');
+  const rules = Object.assign({}, getHarmonyRulesForPreset(resolvedPresetKey), { deEss: { mode: deEssEl ? deEssEl.value : 'standard' } });
   const chain = decideHarmonyChain(
     state.vocalAnalysis.rmsDbfs,
     harmonyAnalysis.rmsDbfs,
@@ -4160,6 +4485,9 @@ document.getElementById('harmonyPreset').addEventListener('change', () => {
   updateUploadPresetDetail();
   if (state._harmonyAnalysisCache) updateHarmonyChainDisplay();
 });
+document.getElementById('harmonyDeEss').addEventListener('change', () => {
+  if (state._harmonyAnalysisCache) updateHarmonyChainDisplay();
+});
 // D47: HARMONY_PRESETS初期化後なので安全に初期表示を同期できる。
 updateUploadPresetDetail();
 
@@ -4167,7 +4495,7 @@ updateUploadPresetDetail();
 const VM_MIX_INVALIDATE_IDS = Object.freeze([
   'mixPreset','vocalDistance','vocalAirEnhance','vocalSectionBalance','vocalBreathControl','vocalDucking',
   'vocalMultiband','vocalParallelComp','vocalRecordingSource','vocalReverbAuto','vocalThickenDelay',
-  'vocalReverbTailGate','vocalClipRepair','instTreatment'
+  'vocalReverbTailGate','vocalClipRepair','vocalNoiseReduction','vocalPlosive','vocalTempoDelay','vocalTempoDelayAmount','vocalTempoSource','vocalTempoBpm','vocalSectionStyle','instTreatment'
 ]);
 for (const id of VM_MIX_INVALIDATE_IDS) {
   const el=document.getElementById(id);
@@ -4175,6 +4503,8 @@ for (const id of VM_MIX_INVALIDATE_IDS) {
 }
 const vmHarmonyPresetEl=document.getElementById('harmonyPreset');
 if (vmHarmonyPresetEl) vmHarmonyPresetEl.addEventListener('change',()=>markMixConfigChanged('harmony'));
+const vmHarmonyDeEssEl=document.getElementById('harmonyDeEss');
+if (vmHarmonyDeEssEl) vmHarmonyDeEssEl.addEventListener('change',()=>markMixConfigChanged('harmony'));
 
 // ハモリ単体の処理チェーンをレンダリングする。btnRenderMixから呼ばれる
 // (以前は別ボタン/別タブだったが、「Harmonyタブが要らない、1回のMIXでまとめて」
@@ -4219,11 +4549,11 @@ function vmSplitHarmonyCanFallBack(plan, e) {
 
 // Harmony EQ/compressor/reverb (mono) on the planned path; the usual path
 // when the split one cannot finish and the usual one fits.
-async function renderHarmonyProcessed(sr, monoChain, relation, plan) {
+async function renderHarmonyProcessed(sr, monoChain, relation, plan, deEssStep) {
   if (plan.split) {
     try {
       await taskProgressUpdate('mix', 73, 'Harmonyタイミング補正中');
-      const prepared = await prepareSplitHarmony(state.harmonyBuffer, sr, monoChain, relation);
+      const prepared = await prepareSplitHarmony(state.harmonyBuffer, sr, monoChain, relation, deEssStep);
       await taskProgressUpdate('mix', 76, 'Harmony EQ・コンプ・残響を分割レンダリング中');
       return await renderSplitHarmonyChain(prepared, sr, monoChain, (f) => {
         taskProgressUpdate('mix', 76 + Math.min(1, f) * 4, 'Harmony EQ・コンプ・残響を分割レンダリング中');
@@ -4244,6 +4574,7 @@ async function renderHarmonyProcessed(sr, monoChain, relation, plan) {
   await yieldToBrowser();
   const alignedHarmonySamples = relation && relation.phraseTiming ? await applyPhraseTimingCorrection(globallyAligned, relation.phraseTiming, sr) : globallyAligned;
   await yieldToBrowser();
+  if (deEssStep) await vmPrecisionDeEsserInPlace(alignedHarmonySamples, alignedHarmonySamples, sr, deEssStep.params);
 
   // 1. EQ/コンプ/トランジェント強調/リバーブをモノでレンダリング
   await taskProgressUpdate('mix', 76, 'Harmony EQ・コンプ・残響をレンダリング中');
@@ -4267,10 +4598,12 @@ async function renderHarmonyStem(sr) {
   await updateHarmonyChainDisplay({ rendering: true });
   if (!state._harmonyComputed) throw new Error('Harmonyチェーンを生成できませんでした');
   const { chain, rules, relation } = state._harmonyComputed;
-  const monoChain = chain.filter(s => s.name !== 'timingAlign' && s.name !== 'phraseTimingAlign');
+  // D508: ハモリのディ・エッサーはグラフではなくサンプルで(タイミング補正の後、EQより前に)。
+  const deEssStep = chain.find((s) => s.name === 'deEsser') || null;
+  const monoChain = chain.filter(s => s.name !== 'timingAlign' && s.name !== 'phraseTimingAlign' && s.name !== 'deEsser');
   const plan = planHarmonyRender(state.harmonyBuffer, sr, monoChain, relation);
 
-  const processedSamples = await renderHarmonyProcessed(sr, monoChain, relation, plan);
+  const processedSamples = await renderHarmonyProcessed(sr, monoChain, relation, plan, deEssStep);
   // Previewタブでの音量再調整を高速化するため、自動トリムをかける"前"の
   // 処理済み信号を保持しておく(EQ/コンプ/リバーブを毎回やり直さずに済む)。
   state.harmonyProcessedPreTrim = processedSamples;
@@ -4480,7 +4813,7 @@ function stopPreviewTimer() {
 // 波形タップでシーク: タップ位置(横方向の割合)を秒に変換し、その位置から再生する。
 document.getElementById('waveWrapper').addEventListener('click', (evt) => {
   const buf = currentBufferForMode();
-  if (!buf) { document.getElementById('previewStatus').textContent = '先にMixタブでレンダリングしてください'; return; }
+  if (!buf) { document.getElementById('previewStatus').textContent = '先に「仕上げ」で「仕上げる」を押してください'; return; }
   const rect = evt.currentTarget.getBoundingClientRect();
   const fraction = Math.min(1, Math.max(0, (evt.clientX - rect.left) / rect.width));
   const seekSec = fraction * buf.duration;
@@ -4571,7 +4904,7 @@ document.getElementById('btnBefore').addEventListener('click', async () => {
   const statusEl = document.getElementById('previewStatus');
   if (!state.beforeBuffer) {
     if (!getLatestSongBuffer()) {
-      statusEl.textContent = '先にMixタブでレンダリングしてください';
+      statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください';
       return;
     }
     try {
@@ -4588,7 +4921,7 @@ document.getElementById('btnBefore').addEventListener('click', async () => {
   statusEl.textContent = 'Before(無加工でただ重ねただけ)';
 });
 document.getElementById('btnAfter').addEventListener('click', () => {
-  if (!getLatestSongBuffer()) { document.getElementById('previewStatus').textContent = vmLatestSongPendingMessage() || '先にMixタブでレンダリングしてください'; return; }
+  if (!getLatestSongBuffer()) { document.getElementById('previewStatus').textContent = vmLatestSongPendingMessage() || '先に「仕上げ」で「仕上げる」を押してください'; return; }
   switchPreviewMode('after');
 });
 document.getElementById('btnPlay').addEventListener('click', () => {
@@ -4658,7 +4991,7 @@ document.getElementById('btnComputeSpectrum').addEventListener('click', async ()
 
     statusEl.textContent = afterVocalAtStart
       ? 'Vocal単体の比較(横軸:周波数[対数] / 縦軸:平均音量[dB])'
-      : '元のVocalのみ表示中。Mixタブでレンダリングすると処理後と比較できます';
+      : '元のVocalのみ表示中。「仕上げる」を押すと処理後と比較できます';
     statusEl.className = 'status-line';
   } catch (e) {
     if (e && e.code === 'VM_REFERENCE_ANALYSIS_CANCELLED') {
@@ -4684,7 +5017,7 @@ document.getElementById('btnComputeSpectrum').addEventListener('click', async ()
 document.getElementById('btnRerenderVolume').addEventListener('click', withRenderGuard(['btnRerenderVolume'], async () => {
   const statusEl = document.getElementById('finalVolumeStatus');
   if (!state.vocalBuffer || !vmHasVolumeSource()) {
-    statusEl.textContent = '先にMixタブでレンダリングしてください'; statusEl.className = 'status-line error'; return;
+    statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください'; statusEl.className = 'status-line error'; return;
   }
 
   const sourceRevisionAtStart = state.sourceRevision;
@@ -4888,7 +5221,7 @@ document.getElementById('btnMeasureLufs').addEventListener('click', async () => 
   const btn = document.getElementById('btnMeasureLufs');
   const generation = ++vmLufsMeterGeneration;
   const buf = getLatestSongBuffer() || state.vocalBuffer;
-  if (!buf) { statusEl.textContent = '先にMixタブでレンダリングしてください'; return; }
+  if (!buf) { statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください'; return; }
 
   const meterCancelled = () =>
     generation !== vmLufsMeterGeneration ||
@@ -5228,11 +5561,12 @@ function updateExportPlan() {
     }
   ];
 
-  if (finishMode === 'youtube') {
+  const planTarget = VM_LOUDNESS_TARGETS[finishMode];
+  if (planTarget) {
     rows.push({
       name: 'そのまま書き出す',
-      reason: 'YouTube用マスタリング',
-      params: 'Integrated -14 LUFS目安（音割れ防止優先） / True Peak ≤ -1.5 dBTP'
+      reason: `${planTarget.label}用マスタリング`,
+      params: `Integrated ${planTarget.lufs} LUFS目安（音割れ防止優先） / True Peak ≤ ${planTarget.ceilingDb.toFixed(1)} dBTP`
     });
   } else {
     rows.push({
@@ -5266,8 +5600,15 @@ function updateExportFinishModeDesc() {
   const modeEl = document.getElementById('exportFinishMode');
   const descEl = document.getElementById('exportFinishModeDesc');
   if (!modeEl || !descEl) return;
+  const t = VM_LOUDNESS_TARGETS[modeEl.value];
   if (modeEl.value === 'youtube') {
     descEl.textContent = 'YouTube用: -14 LUFSを目安に、音割れ防止を優先して調整。True Peakは-1.5 dBTP以下に収めます。';
+  } else if (modeEl.value === 'spotify') {
+    descEl.textContent = 'Spotify・音楽配信用: Spotifyの公式の基準(-14 LUFS、True Peak -1 dBTP以下)に合わせ、音割れ防止を優先して調整します。';
+  } else if (modeEl.value === 'niconico') {
+    descEl.textContent = 'ニコニコ動画用: ニコニコの音量そろえの基準(-15 LUFS、2020年の発表時点)に合わせ、音割れ防止を優先して調整。True Peakは-1.5 dBTP以下に収めます。';
+  } else if (t) {
+    descEl.textContent = `${t.label}用: ${t.lufs} LUFSを目安に調整します。`;
   } else {
     descEl.textContent = '通常: 現在のMIXをTrue Peak確認付きでそのまま書き出します。';
   }
@@ -5332,8 +5673,9 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
     finishMode !== (document.getElementById('exportFinishMode')?.value || 'normal') ||
     bitDepthAtStart !== parseInt(document.getElementById('exportBitDepth').value, 10) ||
     targetSrAtStart !== parseInt(document.getElementById('exportSampleRate').value, 10);
-  statusEl.textContent = finishMode === 'youtube'
-    ? 'YouTube用マスタリングを準備中...'
+  const loudTarget = VM_LOUDNESS_TARGETS[finishMode] || null; // D509: YouTube / Spotify / niconico
+  statusEl.textContent = loudTarget
+    ? `${loudTarget.label}用マスタリングを準備中...`
     : '書き出し中(True Peakを確認しながら仕上げ中)...';
   statusEl.className = 'status-line busy';
   await yieldToBrowser();
@@ -5344,7 +5686,7 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
     // Normal export can reuse the kept song when it provably matches a fresh
     // build (see vmFindReusableSongForExport); YouTube and reference-corrected
     // exports still build the song again.
-    const reuseCandidate = (finishMode !== 'youtube' && !referenceCorrectionAtStart && (state.mixedBuffer || state.finalBuffer))
+    const reuseCandidate = (!loudTarget && !referenceCorrectionAtStart && (state.mixedBuffer || state.finalBuffer))
       ? await vmFindReusableSongForExport(targetSrAtStart)
       : null;
     // A YouTube export, or a normal export with a reference correction (which
@@ -5352,7 +5694,7 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
     // few seconds at a time instead (src/export/segmented-export.js), when
     // that fits.
     let segmentedPlan = null;
-    const segmentable = (finishMode === 'youtube' || !!referenceCorrectionAtStart) &&
+    const segmentable = (!!loudTarget || !!referenceCorrectionAtStart) &&
       !!(state.mixedBuffer || state.finalBuffer);
     const segmentedExportOptions = (wholeFits) => ({
       keptSong: finalExportPreflightSource, bitDepth: bitDepthAtStart, targetSr: targetSrAtStart,
@@ -5371,11 +5713,11 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
       segmentedPlan = await vmPlanSegmentedExport(segmentedExportOptions(true));
     }
     if (segmentedPlan) {
-      const segmentedOperation = finishMode === 'youtube' ? 'Export YouTube' : 'Export';
-      const segmentedRun = finishMode === 'youtube' ? vmExportYouTubeSegmented : vmExportFinalSegmented;
+      const segmentedOperation = loudTarget ? loudTarget.stage : 'Export';
+      const segmentedRun = loudTarget ? vmExportYouTubeSegmented : vmExportFinalSegmented;
       const done = await vmRunSegmentedExport(segmentedPlan, segmentedOperation, () =>
         segmentedRun(segmentedPlan, statusEl, {
-          bitDepth: bitDepthAtStart, targetSr: targetSrAtStart, shouldCancel: exportStale
+          bitDepth: bitDepthAtStart, targetSr: targetSrAtStart, shouldCancel: exportStale, target: loudTarget || undefined
         }));
       if (done) {
         appendVMOperationTiming(statusEl, segmentedOperation, vmTimingStartedAt);
@@ -5387,20 +5729,21 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
     let suffix = 'final';
     let reuseGains = null;
 
-    if (finishMode === 'youtube') {
-      // YouTube用ではまず-1.5dBTP天井でフルMIXを作り、
-      // その後Integrated -14 LUFSを目安に最終ラウドネスを整える。
+    if (loudTarget) {
+      // YouTube用(D509: Spotify・ニコニコ用も)ではまず目標の天井でフルMIXを作り、
+      // その後Integrated LUFSの目標を目安に最終ラウドネスを整える。
+      const stage = loudTarget.stage;
       const reassembled = !!(state.mixedBuffer || state.finalBuffer);
       let base = reassembled
-        ? await runVMStage('Export YouTube', 'フルMIX再合成', () => assembleFullSong(-1.5, true))
+        ? await runVMStage(stage, 'フルMIX再合成', () => assembleFullSong(loudTarget.ceilingDb, true))
         : getLatestSongBuffer();
-      if (!base) throw new VMStageError('Export YouTube', '入力確認', new Error('書き出せる音源がありません'));
+      if (!base) throw new VMStageError(stage, '入力確認', new Error('書き出せる音源がありません'));
       if (reassembled && referenceCorrectionAtStart) {
-        base = await runVMStage('Export YouTube', 'リファレンス補正', () =>
-          applyReferenceCorrectionForExport(base, referenceCorrectionAtStart, -1.5));
+        base = await runVMStage(stage, 'リファレンス補正', () =>
+          applyReferenceCorrectionForExport(base, referenceCorrectionAtStart, loudTarget.ceilingDb));
       }
-      src = await runVMStage('Export YouTube', 'YouTubeマスタリング', () => masterForYouTube(base, statusEl, exportStale));
-      suffix = 'youtube_master';
+      src = await runVMStage(stage, finishMode === 'youtube' ? 'YouTubeマスタリング' : `${loudTarget.label}マスタリング`, () => masterForYouTube(base, statusEl, exportStale, loudTarget));
+      suffix = loudTarget.suffix;
     } else if (reuseCandidate && await runVMStage('Export', 'MIX再利用の確認', () => vmReusableSongStillMatches(reuseCandidate))) {
       src = reuseCandidate.song;
       reuseGains = await runVMStage('Export', 'True Peak確認', () =>
@@ -5421,12 +5764,12 @@ document.getElementById('btnExport').addEventListener('click', () => withExportG
       }
     }
 
-    const exportOperation = finishMode === 'youtube' ? 'Export YouTube' : 'Export';
+    const exportOperation = loudTarget ? loudTarget.stage : 'Export';
     const wavOptions = {
       bitDepth: bitDepthAtStart,
       targetSr: targetSrAtStart,
       shouldCancel: exportStale,
-      finalCeilingDb: finishMode === 'youtube' ? -1.5 : -0.3
+      finalCeilingDb: loudTarget ? loudTarget.ceilingDb : -0.3
     };
     await runVMStage(
       exportOperation,
@@ -5483,7 +5826,7 @@ document.getElementById('btnExportMaster').addEventListener('click', () => withE
     targetSrAtStart !== parseInt(document.getElementById('exportSampleRate').value, 10);
 
   if (!state.vocalBuffer || (!state.mixedBuffer && !state.finalBuffer)) {
-    statusEl.textContent = '先にMixタブでレンダリングしてください'; statusEl.className = 'status-line error'; return;
+    statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください'; statusEl.className = 'status-line error'; return;
   }
   statusEl.textContent = bitDepthAtStart === 16
     ? '書き出し準備中: 16bit選択中（Fire Lit用Premasterは24bit推奨）。選択値は変更せず16bitで続行します。'
@@ -5715,7 +6058,7 @@ const VM_PREFS_KEY='aivocalmix.v80.uiPrefs.v1';
 const VM_PREF_IDS=Object.freeze([
   'mixPreset','vocalDistance','vocalAirEnhance','vocalBreathControl','vocalSectionBalance',
   'vocalDucking','vocalMultiband','vocalParallelComp','vocalRecordingSource','vocalReverbAuto',
-  'vocalThickenDelay','vocalReverbTailGate','vocalClipRepair','harmonyPreset','instTreatment',
+  'vocalThickenDelay','vocalReverbTailGate','vocalClipRepair','vocalNoiseReduction','vocalPlosive','vocalTempoDelay','vocalTempoDelayAmount','vocalTempoSource','vocalTempoBpm','vocalSectionStyle','harmonyPreset','harmonyDeEss','instTreatment',
   'fxTarget','fxReverbMix','fxReverbDecay','fxReverbType','fxDelayTime','fxDelayFeedback','fxDelayMix',
   'fxDoublerOn','fxDoublerDepth','fxDriveOn','fxDriveAmount','fxDriveCharacter',
   'refMatchAmount','exportBitDepth','exportSampleRate','exportFinishMode'
@@ -5780,6 +6123,16 @@ function vmSavePrefsNow() {
   for(const id of VM_PREF_IDS){ const el=document.getElementById(id); if(el && Object.prototype.hasOwnProperty.call(prefs,id)) vmApplyControlValue(el,prefs[id]); }
   for(const id of VM_PREF_IDS){ const el=document.getElementById(id); if(el){ el.addEventListener('change',vmSavePrefsSoon,{passive:true}); el.addEventListener('input',vmSavePrefsSoon,{passive:true}); } }
 })();
+if (typeof vmUpdateTempoInfo === 'function') vmUpdateTempoInfo(); // D506: 手入力欄の表示を復元した設定に合わせる
+// D507: 以前の「セクション別自動バランス」ONの保存設定は「場面ごとの効き方: 標準」として引き継ぐ。
+(function vmMigrateSectionStyle() {
+  const prefs = vmReadPrefs();
+  const sel = document.getElementById('vocalSectionStyle');
+  if (sel && !Object.prototype.hasOwnProperty.call(prefs, 'vocalSectionStyle') && prefs.vocalSectionBalance === true) {
+    sel.value = 'standard';
+    if (typeof updateMixChainDisplay === 'function') updateMixChainDisplay();
+  }
+})();
 
 // BUILD 2026-retsu-vocalmix-v80-D12-prefs-stable
 renderHistoryList(); // 初期プレースホルダー表示
@@ -5804,23 +6157,23 @@ setInterval(() => {
 }, 1000);
 </script>
 
-<script src="./src/pwa/lifecycle.js?v=v107b-d495-hide-retsu-master"></script>
-<script src="./src/pwa/install-prompt.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/pwa/lifecycle.js?v=v107r-d510-publish-all"></script>
+<script src="./src/pwa/install-prompt.js?v=v107r-d510-publish-all"></script>
 
 
 
-<script src="./src/audio/context-lifecycle.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/context-lifecycle.js?v=v107r-d510-publish-all"></script>
 
 
 
-<script src="./src/ui/page-lifecycle.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/ui/page-lifecycle.js?v=v107r-d510-publish-all"></script>
 
-<script src="./src/ui/viewport-keyboard.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/ui/viewport-keyboard.js?v=v107r-d510-publish-all"></script>
 
-<script src="./src/pwa/mobile-resilience.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/pwa/mobile-resilience.js?v=v107r-d510-publish-all"></script>
 
 
-<script src="./src/audio/export-memory-preflight.js?v=v107b-d495-hide-retsu-master"></script>
+<script src="./src/audio/export-memory-preflight.js?v=v107r-d510-publish-all"></script>
 
 </body>
 </html>

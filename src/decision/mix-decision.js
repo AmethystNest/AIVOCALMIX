@@ -47,6 +47,10 @@ const DEFAULT_MIX_RULES = {
   // 残響ゲート。デフォルト無効。有効時は「アップロード音源に既に含まれる
   // リバーブの尻尾」を軽減してから、後続処理(新しいリバーブ等)に渡す。
   reverbTailGate: { enabled: false, thresholdDropDb: 14, reduceTo: 0.35, attackMs: 3, releaseMs: 120 },
+  // D498: 背景ノイズ(部屋・PCファン・マイクのサー音などの定常ノイズ)の軽減。
+  // デフォルト無効。最大12dBまで下げるだけで完全には消さない
+  // (仕様はsrc/dsp/noise-reduction.js)。
+  noiseReduction: { enabled: false, reduceDb: 12 },
   // クリップ修復。録音時点で潰れた波形を推定で埋め直し、ガビガビした歪みを軽減する。
   // 完全復元ではないため、デフォルトは無効(UIのトグルで有効化)。
   clipRepair: { enabled: false, threshold: 0.985, minRun: 3, maxRunSamples: 220 },
@@ -57,7 +61,7 @@ const DEFAULT_MIX_RULES = {
   shortDelay: { enabled: false, dynamicRangeLowThresholdDb: 3, timeMs: 70, feedback: 0.15, mix: 0.12 },
   exciter: { enabled: false, freqHz: 4500, driveDb: 6, mix: 0.15 },
   saturation: { enabled: false, drive: 0.15, asymmetric: false },
-  ducking: { enabled: true, amount: 0.35, forceOn: false }, // マスキング判定時、伴奏を動的にダッキングする(EQより積極的な対策)。forceOnはUploadタブのトグルで明示的に有効化された場合
+  ducking: { enabled: true, amount: 0.35, lowHz: 1000, highHz: 5000, forceOn: false }, // マスキング判定時、伴奏を動的にダッキングする(EQより積極的な対策)。forceOnはUploadタブのトグルで明示的に有効化された場合
   stereoWidth: { enabled: false, width: 0.5 },
   // マルチバンドコンプレッション。ONの場合、通常の(帯域を分けない)2段コンプの
   // 代わりに使う。低域<250Hz/中域250Hz-4kHz/高域>4kHzを独立して圧縮するため、
@@ -88,6 +92,18 @@ const DEFAULT_MIX_RULES = {
     freqHz: 9000, q: 1.2, thresholdRatio: 0.16, maxCutDb: 5,
   },
   limiterCeilingDb: -0.3,
+  // D499: 音量の基準合わせ。コンプ・エキスパンダー・ゲインライダー・ブレス処理・
+  // サチュレーション等は「何dBFSで効き始めるか」が固定値のため、以前は録音の
+  // 音量で効き方が大きく変わっていた(小さく録った歌はほぼ圧縮されず、大きく
+  // 録った歌は強くかかる)。歌っている部分の音量(解析のactiveRmsDb)を
+  // referenceDbへ合わせてから処理し、リミッターの直前で同じ量だけ戻す。
+  gainStaging: { enabled: true, referenceDb: -20, maxGainDb: 18 },
+  // D505: 吹かれ(マイクに息が当たった低い破裂音)を見つけた所だけ低域を下げる。
+  // mode: 'off' / 'light' / 'standard' / 'strong'(src/dsp/plosive.js)。
+  plosiveRepair: { mode: 'standard' },
+  // D506: 曲のテンポに合わせたディレイ。note: 'off' / '1/8' / '1/8d'(付点8分) / '1/4'、
+  // amount: 'light' / 'standard' / 'more'、bpm: 解析で推定した値(または手入力)。
+  tempoDelay: { note: 'off', amount: 'standard', bpm: null },
   // 「透明感」トグル(主に女性ボーカル向け)。息づかいの自然な空気感を残しつつ
   // 超高域(10kHz以上)にきらめきを加え、中低域の こもりを軽く整理して抜け感を出す。
   // MIXパターン・距離感とは独立した第3の軸として、どの組み合わせにも重ねられる。
@@ -297,7 +313,7 @@ const DISTANCE_PRESETS = {
   },
 };
 
-function getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalanceOn, breathControlOn, duckingOn, multibandOn, parallelCompOn, recordingSourceOn, reverbAutoOn, thickenDelayOn, reverbTailGateOn, clipRepairOn) {
+function getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalanceOn, breathControlOn, duckingOn, multibandOn, parallelCompOn, recordingSourceOn, reverbAutoOn, thickenDelayOn, reverbTailGateOn, clipRepairOn, noiseReductionOn) {
   const preset = MIX_PRESETS[presetKey] || MIX_PRESETS.natural;
   let rules = deepMerge(DEFAULT_MIX_RULES, preset.patch);
   const distance = DISTANCE_PRESETS[distanceKey];
@@ -312,6 +328,7 @@ function getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalan
   if (thickenDelayOn) rules = deepMerge(rules, { thickenDelay: { enabled: true } });
   if (reverbTailGateOn) rules = deepMerge(rules, { reverbTailGate: { enabled: true } });
   if (clipRepairOn) rules = deepMerge(rules, { clipRepair: { enabled: true } });
+  if (noiseReductionOn) rules = deepMerge(rules, { noiseReduction: { enabled: true } });
   if (recordingSourceOn) {
     // スマホ/イヤホンマイクは自己ノイズ・ハンドリングノイズ・ブレスが
     // 目立ちやすいため、既存の解析駆動ロジックのしきい値を下げて
@@ -401,6 +418,31 @@ function decideChain(analysis, rel, rules) {
   if (r.clipRepair && r.clipRepair.enabled) {
     steps.push({ name: 'clipRepair', params: r.clipRepair,
       reason: '録音時に波形の頭が潰れた箇所(クリップ)を推定で埋め直し、ガビガビした歪みを軽減(完全復元ではありません)' });
+  }
+  // 背景ノイズの軽減(トグルON時のみ)。クリップ修復の後、他の処理より前に
+  // 行う(後段のコンプやエキサイターでノイズが持ち上がる前に下げておく)。
+  if (r.noiseReduction && r.noiseReduction.enabled) {
+    steps.push({ name: 'noiseReduction', params: { reduceDb: r.noiseReduction.reduceDb },
+      reason: `歌っていない部分から部屋やマイクの定常ノイズを学習し、声より小さい成分だけを最大${r.noiseReduction.reduceDb}dB下げる(完全除去ではなく軽減。静かな録音では何もしません)` });
+  }
+  // 音量の基準合わせ(D499)。クリップ修復の後、音量で効き方が変わる処理より前。
+  const gs = r.gainStaging;
+  let stageGainDb = 0;
+  if (gs && gs.enabled && Number.isFinite(analysis.activeRmsDb)) {
+    const g = Math.max(-gs.maxGainDb, Math.min(gs.maxGainDb, gs.referenceDb - analysis.activeRmsDb));
+    if (Math.abs(g) >= 0.1) {
+      stageGainDb = Math.round(g * 100) / 100;
+      steps.push({ name: 'inputLevel', params: { gainDb: stageGainDb },
+        reason: `歌っている部分の音量(${analysis.activeRmsDb.toFixed(1)}dBFS)を基準の${gs.referenceDb}dBFSに合わせてから処理(コンプ等の効き方が録音の音量に左右されないように。最後に同じ量だけ戻す)` });
+    }
+  }
+  // 吹かれ対策(D505)。音量の基準合わせの後、コンプ等が吹かれに反応する前。
+  // 吹かれが見つからなければ音は1サンプルも変わらない。
+  const pr = r.plosiveRepair;
+  if (pr && pr.mode && pr.mode !== 'off') {
+    const label = { light: '弱め', standard: '標準', strong: '強め' }[pr.mode] || pr.mode;
+    steps.push({ name: 'plosiveRepair', params: { mode: pr.mode },
+      reason: `吹かれ(マイクに息が当たった低い破裂音)を見つけた所だけ、低い音を下げる(${label}。吹かれのない所は変えない)` });
   }
   // 残響ゲート(トグルON時のみ、常に一番最初に実行)。アップロードされた
   // 音源に既に含まれるリバーブの尻尾を、後続の処理(新しいリバーブを
@@ -496,7 +538,7 @@ function decideChain(analysis, rel, rules) {
     dynamicsStrategy = 'gainRiding';
     const boost = Math.min(3.5, 1.4 + quietInstability * 2.2);
     steps.push({ name: 'gainRider',
-      params: { targetDb: -20, gateDb: Math.max(-48, (analysis.noiseFloorDb || -55) + 6), maxBoostDb: boost },
+      params: { targetDb: -20, gateDb: Math.max(-48, (analysis.noiseFloorDb || -55) + stageGainDb + 6), maxBoostDb: boost },
       reason: `小音量部だけが沈んでいるためGain Ridingを選択(沈み${quietInstability.toFixed(2)} / ピーク${peakInstability.toFixed(2)})。大きい声を潰さず小さいフレーズだけ最大${boost.toFixed(1)}dB補助` });
   } else if (quietInstability > 0.52 && (peakInstability > 0.42 || crestNeed > 0.58)) {
     dynamicsStrategy = 'parallel';
@@ -546,13 +588,13 @@ function decideChain(analysis, rel, rules) {
   if (rel.maskingRatio2_5k > bl.maskingRatioThreshold) {
     steps.push({ name: 'peakingEq', params: bl.maskingEq, reason: `伴奏との帯域競合を検出。${diagnosis.primaryCause === 'masking' ? '埋もれの主因と判定。' : ''}総合${rel.maskingRatio2_5k.toFixed(2)}, SNR ${rel.maskingSnrDb1_4k.toFixed(1)}dB, 重なり${rel.spectralOverlap1_4k.toFixed(2)}` });
     if (r.ducking.enabled) {
-      steps.push({ name: 'ducking', params: { amount: r.ducking.amount },
+      steps.push({ name: 'ducking', params: { amount: r.ducking.amount, lowHz: r.ducking.lowHz, highHz: r.ducking.highHz },
         reason: 'マスキングが疑われるため、EQだけでなく伴奏をボーカルの音量に連動して動的にダッキング(サイドチェイン風)' });
     }
   } else if (r.ducking.enabled && r.ducking.forceOn) {
     // マスキングが検出されなくても、Uploadタブのトグルで明示的にONにした場合は
     // 常にダッキングを効かせる(「MIXにダッキングも追加」という明示的な意図への対応)。
-    steps.push({ name: 'ducking', params: { amount: r.ducking.amount },
+    steps.push({ name: 'ducking', params: { amount: r.ducking.amount, lowHz: r.ducking.lowHz, highHz: r.ducking.highHz },
       reason: '手動でダッキングを有効化(マスキング未検出でも、ボーカルの音量に連動して伴奏を常時ダッキング)' });
   }
   if (rel.vocalPresenceRatio1_3k < bl.presenceLowThreshold && (rel.placement === 'buried' || rel.maskingRatio2_5k > bl.maskingRatioThreshold)) {
@@ -561,11 +603,26 @@ function decideChain(analysis, rel, rules) {
 
   const rv = r.reverbForDrySource;
   if (r.reverbAutoEnabled) {
-    if (r.shortDelay.enabled && analysis.dynamicRangeDb < r.shortDelay.dynamicRangeLowThresholdDb) {
+    // D502: whether the take is dry comes from how its phrase ends die away
+    // (analysis.tailRt60Sec) when that could be measured; the dynamic range
+    // is only the fallback. Each pattern's dynamic range threshold, which
+    // says how readily it adds space, maps to the longest decay still
+    // counted as dry: 0.26 s for the most reluctant, up to 0.75 s.
+    const tailRt = analysis.tailRt60Sec;
+    const dryBy = (thresholdDb) => {
+      if (tailRt == null || !Number.isFinite(tailRt)) {
+        return { dry: analysis.dynamicRangeDb < thresholdDb, why: `DR ${analysis.dynamicRangeDb.toFixed(1)}dB` };
+      }
+      const limit = Math.min(0.75, Math.max(0.25, 0.25 + thresholdDb * 0.025));
+      return { dry: tailRt < limit, why: `語尾の残響 約${tailRt.toFixed(2)}秒` };
+    };
+    const forDelay = r.shortDelay.enabled ? dryBy(r.shortDelay.dynamicRangeLowThresholdDb) : null;
+    const forReverb = dryBy(rv.dynamicRangeLowThresholdDb);
+    if (forDelay && forDelay.dry) {
       steps.push({ name: 'shortDelay', params: r.shortDelay,
-        reason: `ドライすぎる(DR ${analysis.dynamicRangeDb.toFixed(1)}dB)ため短いスラップディレイで奥行きを出す(このパターンではリバーブより自然な質感を優先)` });
-    } else if (analysis.dynamicRangeDb < rv.dynamicRangeLowThresholdDb) {
-      steps.push({ name: 'reverb', params: rv.reverb, reason: `ドライすぎる(DR ${analysis.dynamicRangeDb.toFixed(1)}dB)ため短いリバーブで馴染ませる(Room+Plate並列送り+濁り除去EQ)` });
+        reason: `ドライすぎる(${forDelay.why})ため短いスラップディレイで奥行きを出す(このパターンではリバーブより自然な質感を優先)` });
+    } else if (forReverb.dry) {
+      steps.push({ name: 'reverb', params: rv.reverb, reason: `ドライすぎる(${forReverb.why})ため短いリバーブで馴染ませる(Room+Plate並列送り+濁り除去EQ)` });
     }
   }
 
@@ -623,15 +680,44 @@ function decideChain(analysis, rel, rules) {
   if (r.saturation.enabled) {
     steps.push({ name: 'saturation', params: r.saturation, reason: 'このMIXパターンの質感としてサチュレーション(倍音)を軽く付加' });
   }
+  // テンポに合わせたディレイ(D506)。サ行・こもりを抑えた返りを、歌の合間に聞かせる。
+  const td = r.tempoDelay;
+  if (td && td.note && td.note !== 'off' && Number.isFinite(td.bpm) && td.bpm >= 40 && td.bpm <= 260) {
+    const beatMs = 60000 / td.bpm;
+    const timeMs = Math.round((td.note === '1/4' ? beatMs : td.note === '1/8d' ? beatMs * 0.75 : beatMs * 0.5) * 100) / 100;
+    const amounts = { light: { mix: 0.12, feedback: 0.22 }, standard: { mix: 0.18, feedback: 0.3 }, more: { mix: 0.26, feedback: 0.38 } };
+    const a = amounts[td.amount] || amounts.standard;
+    const noteLabel = { '1/8': '8分', '1/8d': '付点8分', '1/4': '4分' }[td.note];
+    const amountLabel = { light: '控えめ', standard: '標準', more: '多め' }[td.amount] || '標準';
+    steps.push({ name: 'tempoDelay', params: { bpm: td.bpm, note: td.note, timeMs, feedback: a.feedback, mix: a.mix, duckDb: 9, hpHz: 250, lpHz: 4500 },
+      reason: `曲のテンポ(${td.bpm} BPM)の${noteLabel}(${timeMs.toFixed(0)}ms)で左右に返るディレイ。歌っている間は返りを下げ、合間で聞かせる(${amountLabel})` });
+  }
   if (r.stereoWidth.enabled) {
     steps.push({ name: 'stereoWiden', params: { width: r.stereoWidth.width }, reason: 'このMIXパターンではステレオ感を広げて開放的な印象にする' });
   }
 
+  if (stageGainDb) {
+    steps.push({ name: 'outputLevel', params: { gainDb: -stageGainDb },
+      reason: `基準合わせの${stageGainDb > 0 ? '+' : ''}${stageGainDb.toFixed(1)}dBを戻す(音量は元の録音と同じ。歌と伴奏の音量合わせはこの後で行う)` });
+  }
   steps.push({ name: 'limiter', params: { ceilingDb: r.limiterCeilingDb }, reason: 'クリッピング防止(常時)' });
   // v71: 個別の安全上限だけでなく、複数処理が同時に積み重なった時の総量も監視する。
   // 例: dark判定のEQ + 透明感EQ + マイク補正Presence + Exciter が同時に走るケース。
   const safeSteps = applySafetyCaps(steps);
-  return optimizeProcessingBudget(safeSteps, analysis, rel);
+  const out = optimizeProcessingBudget(safeSteps, analysis, rel);
+  // D507: 場面ごとの効き方。セクション推定(伴奏のエネルギー)があれば、
+  // リバーブとテンポディレイの返りも、密な区間で多め・薄い区間で少なめにする。
+  const sb = r.sectionBalance;
+  if (sb && sb.enabled && Array.isArray(sb.targets) && sb.targets.length && sb.space > 0) {
+    const sectionWet = { windowSec: sb.windowSec || 6, targets: sb.targets, amount: sb.space };
+    for (const st of out) {
+      if (st.name === 'reverb' || st.name === 'tempoDelay') {
+        st.params = Object.assign({}, st.params, { sectionWet });
+        st.reason = (st.reason || '') + `(場面ごとに返りを±${Math.round(sb.space * 100)}%)`;
+      }
+    }
+  }
+  return out;
 }
 
 // 処理量の安全上限。「処理した方が数値上は良くなる場合でも、聴感上不自然になる

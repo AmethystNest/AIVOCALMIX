@@ -11,7 +11,7 @@ const root = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const spectrum = read('src/analysis/spectrum-core.js');
 const dbfsSrc = spectrum.match(/function dbfs\(linear\)[^\n]*\n/)[0];
-const files = ['src/dsp/sample-dsp.js', 'src/dsp/cooperative-dsp.js', 'src/render/vocal-render.js', 'src/dsp/inplace-preprocess.js'].map(read).join('\n');
+const files = ['src/dsp/sample-dsp.js', 'src/dsp/cooperative-dsp.js', 'src/dsp/noise-reduction.js', 'src/render/vocal-render.js', 'src/dsp/plosive.js', 'src/dsp/inplace-preprocess.js'].map(read).join('\n');
 
 function load(withWasm) {
   const ctx = {
@@ -20,14 +20,15 @@ function load(withWasm) {
     yieldToBrowser: async () => {}, yieldToBrowserIfDue: async () => {},
   };
   vm.createContext(ctx);
-  vm.runInContext(`${dbfsSrc}\n${files}\nthis.api = { applyPreProcessingSteps, applyPreProcessingStepsInPlace, VM_INPLACE_CHUNK, VM_WASM_DSP_CHUNK };`, ctx);
+  // The whole of spectrum-core for fft() (noise reduction); it defines dbfs too.
+  vm.runInContext(`${spectrum}\n${files}\nthis.api = { applyPreProcessingSteps, applyPreProcessingStepsInPlace, VM_INPLACE_CHUNK, VM_WASM_DSP_CHUNK };`, ctx);
   return ctx.api;
 }
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 // A test vocal with phrases, quiet tails, breaths (noisy, -25 dB), sibilant
-// bursts, clicks, a resonance and clipped runs (some right after another).
+// bursts, mic pops, clicks, a resonance and clipped runs (some right after another).
 function vocal(n, sr, seed, gain) {
   const r = rng(seed);
   const x = new Float32Array(n);
@@ -47,6 +48,14 @@ function vocal(n, sr, seed, gain) {
       v = 0.002 * (r() * 2 - 1);
     }
     x[i] = gain * v;
+  }
+  // mic pops (D505) at each phrase start: 45 + 80 Hz bursts, 50 ms
+  for (let t0 = 0.01; t0 < n / sr - 0.06; t0 += 2.3) {
+    const i0 = Math.round(t0 * sr), len = Math.round(0.05 * sr);
+    for (let k = 0; k < len; k++) {
+      const t = k / sr;
+      x[i0 + k] += gain * 0.5 * Math.sin(Math.PI * k / len) ** 2 * (Math.sin(2 * Math.PI * 45 * t) + 0.5 * Math.sin(2 * Math.PI * 80 * t + 1)) * Math.exp(-t / 0.03);
+    }
   }
   // clicks
   for (let c = 0; c < 40; c++) {
@@ -68,6 +77,7 @@ function vocal(n, sr, seed, gain) {
 }
 
 const STEPS = {
+  noiseReduction: { name: 'noiseReduction', params: { reduceDb: 12 } },
   gainRider: { name: 'gainRider', params: { targetDb: -20, gateDb: -42, maxBoostDb: 2.5 } },
   sibilanceAwareExciter: { name: 'sibilanceAwareExciter', params: { freqHz: 10000, driveDb: 4, mix: 0.16 } },
   clipRepair: { name: 'clipRepair', params: { threshold: 0.985, minRun: 3, maxRunSamples: 220 } },
@@ -78,6 +88,7 @@ const STEPS = {
   deEsser: { name: 'deEsser', params: { freqHz: 6500, thresholdDb: -26, ratio: 4 } },
   compressor: { name: 'compressor', params: { thresholdDb: -20, ratio: 3, attackMs: 8, releaseMs: 120 } },
   breathControl: { name: 'breathControl', params: { tooLoudDb: -32, reduceTo: 0.45 } },
+  plosiveRepair: { name: 'plosiveRepair', params: { mode: 'strong' } },
 };
 const clone = (s) => ({ name: s.name, params: Object.assign({}, s.params) });
 
@@ -88,7 +99,7 @@ function sameBits(a, b, label) {
 }
 
 (async () => {
-  let checks = 0;
+  let checks = 0, noiseReductionActed = 0;
   for (const withWasm of [true, false]) {
     const api = load(withWasm);
     const C = api.VM_INPLACE_CHUNK, W = api.VM_WASM_DSP_CHUNK;
@@ -110,8 +121,14 @@ function sameBits(a, b, label) {
             const tag = `${withWasm ? 'wasm' : 'js'} ${sr} n=${n} ${mono ? 'mono' : 'stereo'} ${label}`;
             sameBits(l2, refRes.left, tag + ' L');
             sameBits(r2, refRes.right, tag + ' R');
+            // Noise reduction learns its noise from the quiet parts and leaves
+            // a take alone when it finds too few (these short test takes with
+            // clicks in their pauses often qualify), so it is counted over
+            // all cases instead.
+            if (steps.length === 1 && steps[0].name === 'noiseReduction') {
+              for (let i = 0; i < n; i++) if (l2[i] !== L[i]) { noiseReductionActed++; break; }
+            } else if (n === lengths[lengths.length - 1] && steps.length === 1) {
             // Each step must really act on this signal, or the check proves little.
-            if (n === lengths[lengths.length - 1] && steps.length === 1) {
               let changed = 0;
               for (let i = 0; i < n; i++) if (l2[i] !== L[i]) changed++;
               assert.ok(changed > 0, `${tag}: step left the signal unchanged`);
@@ -122,5 +139,6 @@ function sameBits(a, b, label) {
       }
     }
   }
-  console.log(`inplace-preprocess-equivalence: ${checks} cases identical`);
+  assert.ok(noiseReductionActed > 0, "noise reduction never acted on the test takes");
+  console.log(`inplace-preprocess-equivalence: ${checks} cases identical (noise reduction acted in ${noiseReductionActed})`);
 })().catch((e) => { console.error(e); process.exit(1); });

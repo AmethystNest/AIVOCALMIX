@@ -40,45 +40,152 @@ function vmReverbNoise(seed) {
   };
 }
 
+// D497: reverb impulses with a frequency-dependent decay.
+// Real rooms and plates lose their highs faster than their lows, so the tail
+// darkens as it dies away; the impulse before this kept one fixed tone for the
+// whole tail (a noise burst through one fixed low-pass), which leaves a hissy,
+// "noise" tail. The impulse now follows the classic noise-based synthesis
+// (Moorer, "About This Reverberation Business", 1979; band-wise decay as in
+// Jot's frequency-dependent reverberation time): the same seeded noise and the
+// same fixed low-pass as before, split into three bands that each decay
+// exponentially at their own rate, a short build-up of echo density at the
+// start, sparse early reflections for Room and Hall (Plate has none), and a
+// smooth fade at the end of the buffer. The early decay time is kept close to
+// the old envelope's, the total energy per channel to the old
+// impulse's expected energy, and the length to the old length, so the reverb
+// keeps its level, its apparent length and the app's memory estimates.
+// No code from other projects; only the published methods above.
+const VM_REVERB_SHAPES = {
+  // mid: the mid band's decay against the old early decay time, tuned so the
+  // whole impulse's early decay time stays close to the old one; low/high:
+  // those bands' decay against the mid band's; build-up; early reflections.
+  room:  { mid: 1.1,  low: 1.12, high: 0.45, onsetMs: 9,  erCount: 9, erSpanMs: 38, erShare: 0.12 },
+  plate: { mid: 1.0,  low: 1.0,  high: 0.78, onsetMs: 2,  erCount: 0, erSpanMs: 0,  erShare: 0 },
+  hall:  { mid: 1.12, low: 1.15, high: 0.6,  onsetMs: 16, erCount: 7, erSpanMs: 70, erShare: 0.08 },
+};
+// RBJ biquad, double precision, run over a Float64Array in place.
+function vmReverbBiquad(data, type, freqHz, sr) {
+  const w = 2 * Math.PI * Math.min(freqHz, sr * 0.45) / sr;
+  const cw = Math.cos(w), alpha = Math.sin(w) / (2 * Math.SQRT1_2);
+  const a0 = 1 + alpha;
+  const b0 = (type === 'lowpass' ? (1 - cw) / 2 : (1 + cw) / 2) / a0;
+  const b1 = (type === 'lowpass' ? 1 - cw : -(1 + cw)) / a0;
+  const b2 = b0, a1 = (-2 * cw) / a0, a2 = (1 - alpha) / a0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < data.length; i++) {
+    const x = data[i];
+    const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    data[i] = y;
+  }
+  return data;
+}
+
 async function buildReverbImpulse(ctx, decaySec, predelayMs, numChannels, character, label) {
   numChannels = numChannels || 2;
   const c = REVERB_CHARACTERS[character] || REVERB_CHARACTERS.hall;
+  const shape = VM_REVERB_SHAPES[character] || VM_REVERB_SHAPES.hall;
   const sr = ctx.sampleRate;
   const seedText = `${label || ''}|${sr}|${decaySec}|${predelayMs}|${numChannels}|${character}`;
   const predelaySamples = Math.floor((predelayMs / 1000) * sr);
   // L/Rで減衰時間・プリディレイをずらすため、バッファ長は「最も長くなる側」
-  // に合わせて確保する(L基準のままだとRの伸ばした分が頭打ちになり、
-  // せっかくずらした減衰の違いが出なくなる)。
+  // に合わせて確保する。
   const maxDecay = decaySec * 1.06;
   const maxPredelay = predelaySamples + Math.floor(sr * 0.004);
   const len = Math.floor(maxDecay * sr) + maxPredelay;
   const impulse = ctx.createBuffer(numChannels, len, sr);
+  // Time the old envelope (1 - t/T)^exponent took to fall 10 dB, times 6:
+  // its early decay time.
+  const edtFactor = 6 * (1 - Math.pow(10, -0.5 / c.exponent));
   for (let ch = 0; ch < numChannels; ch++) {
     const data = impulse.getChannelData(ch);
-    let lp = 0;
-    // L/Rで「乱数の種が違うだけ」でなく、減衰の速さ・高域の鈍り方・
-    // プリディレイも互いに少しずらす。実際の部屋でも左右の耳に届く反射音は
-    // 経路長も吸音も微妙に異なるため、完全に同じ特性の残響が両耳に届くことは
-    // なく、この違いこそが自然な広がりの手がかりになる。
-    // (以前は乱数だけが違い、減衰カーブ・ローパス特性・長さが完全に同一
-    // だったため、L/Rの相関が高く広がりが出にくかった)
     const noise = vmReverbNoise(vmReverbNoiseSeed(`${seedText}|${ch}`));
+    // L/Rで減衰の速さ・高域の鈍り方・プリディレイを少しずらす(自然な広がりの手がかり)。
     const chOffset = ch === 0 ? 0 : 1;
-    const decayForCh = decaySec * (1 + chOffset * 0.06);   // Rはわずかに長く残る
-    const dampForCh = Math.min(0.95, c.damp * (1 + chOffset * 0.10)); // Rはわずかに高域が鈍る
-    const predelayForCh = predelaySamples + Math.floor(chOffset * sr * 0.004); // Rは4msだけ遅く始まる
-    for (let i = 0; i < len; i++) {
-      if (i < predelayForCh) { data[i] = 0; continue; }
-      const t = (i - predelayForCh) / sr;
-      if (t >= decayForCh) { data[i] = 0; continue; }
-      const raw = noise() * 2 - 1;
-      lp = lp + (raw - lp) * (1 - dampForCh); // 簡易ローパス。dampが大きいほど高域が鈍る(Room向け)
-      data[i] = lp * Math.pow(1 - t / decayForCh, c.exponent);
+    const decayForCh = decaySec * (1 + chOffset * 0.06);
+    const dampForCh = Math.min(0.95, c.damp * (1 + chOffset * 0.10));
+    const predelayForCh = predelaySamples + Math.floor(chOffset * sr * 0.004);
+    const bodyLen = Math.max(0, Math.min(len - predelayForCh, Math.floor(decayForCh * sr)));
+    if (bodyLen === 0) { data.fill(0); continue; }
 
-      // D224: 長いRoom/Plate IR生成中も定期的にUIへ制御を返す。
-      // 減衰式・ダンピング式は変更しない。
+    // The same noise and fixed low-pass as before: the starting tone is unchanged.
+    const toned = new Float64Array(bodyLen);
+    let lp = 0;
+    for (let i = 0; i < bodyLen; i++) {
+      const raw = noise() * 2 - 1;
+      lp = lp + (raw - lp) * (1 - dampForCh);
+      toned[i] = lp;
       if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
     }
+    // Three bands split by Linkwitz-Riley crossovers at 500 Hz and 4 kHz
+    // (two Butterworth stages each): each band falls off steeply outside its
+    // range, and the three add back up to the toned noise with a flat
+    // magnitude, so with equal decays the tone is unchanged.
+    const lr = (data, type, f) => vmReverbBiquad(vmReverbBiquad(data, type, f, sr), type, f, sr);
+    const low = lr(Float64Array.from(toned), 'lowpass', 500);
+    const rest = lr(toned, 'highpass', 500);            // in place over toned
+    const high = lr(Float64Array.from(rest), 'highpass', 4000);
+    const mids = lr(rest, 'lowpass', 4000);             // in place over rest
+    await yieldToBrowserIfDue();
+
+    // Each band decays by 60 dB over its own reverberation time
+    // (exp(-ln(1000) * t / RT), stepped as one factor per sample).
+    const rtMid = Math.max(0.05, decayForCh * edtFactor * shape.mid);
+    const kMid = -6.907755 / (rtMid * sr);
+    const stepLow = Math.exp(kMid / shape.low), stepMid = Math.exp(kMid), stepHigh = Math.exp(kMid / shape.high);
+    let eLow = 1, eMid = 1, eHigh = 1;
+    const onset = Math.max(1, Math.round(shape.onsetMs / 1000 * sr));
+    const fadeStart = Math.floor(bodyLen * 0.8);
+    const fadeLen = Math.max(1, bodyLen - fadeStart);
+    const body = low; // written in place: low[i] is read before body[i] is written
+    let diffuseEnergy = 0;
+    for (let i = 0; i < bodyLen; i++) {
+      let y = low[i] * eLow + mids[i] * eMid + high[i] * eHigh;
+      eLow *= stepLow; eMid *= stepMid; eHigh *= stepHigh;
+      // Echo density builds up over the first milliseconds instead of
+      // starting at full strength.
+      if (i < onset) y *= 0.5 - 0.5 * Math.cos(Math.PI * i / onset);
+      if (i >= fadeStart) y *= 0.5 + 0.5 * Math.cos(Math.PI * (i - fadeStart) / fadeLen);
+      body[i] = y;
+      diffuseEnergy += y * y;
+      if ((i & 131071) === 0 && i > 0) await yieldToBrowserIfDue();
+    }
+
+    // Early reflections: a few single taps, spread over the first
+    // milliseconds, sign and spacing from their own seeded noise, decaying at
+    // the mid band's rate and softened by the same low-pass as the tail.
+    if (shape.erCount > 0) {
+      const erNoise = vmReverbNoise(vmReverbNoiseSeed(`${seedText}|${ch}|early`));
+      const er = new Float64Array(bodyLen);
+      const span = Math.min(bodyLen - 1, Math.round(shape.erSpanMs / 1000 * sr));
+      for (let k = 0; k < shape.erCount; k++) {
+        const pos = Math.min(span, Math.round(span * Math.pow((k + 0.3 + 0.6 * erNoise()) / shape.erCount, 1.4)));
+        const sign = erNoise() < 0.5 ? -1 : 1;
+        er[pos] += sign * Math.pow(stepMid, pos) * (0.6 + 0.4 * erNoise());
+      }
+      let s = 0, erEnergy = 0;
+      for (let i = 0; i < bodyLen; i++) {
+        s = s + (er[i] - s) * (1 - dampForCh);
+        er[i] = s;
+        erEnergy += s * s;
+      }
+      if (erEnergy > 0 && diffuseEnergy > 0) {
+        // Scale the reflections to their share of the whole impulse's energy.
+        const g = Math.sqrt(shape.erShare / (1 - shape.erShare) * diffuseEnergy / erEnergy);
+        diffuseEnergy = 0;
+        for (let i = 0; i < bodyLen; i++) {
+          body[i] += er[i] * g;
+          diffuseEnergy += body[i] * body[i];
+        }
+      }
+    }
+
+    // Same expected energy as the old impulse: noise of variance 1/3 through
+    // the one-pole low-pass, under (1 - t/T)^exponent squared.
+    const oldEnergy = (1 / 3) * ((1 - dampForCh) / (1 + dampForCh)) * (decayForCh * sr) / (2 * c.exponent + 1);
+    const scale = diffuseEnergy > 0 ? Math.sqrt(oldEnergy / diffuseEnergy) : 0;
+    data.fill(0);
+    for (let i = 0; i < bodyLen; i++) data[predelayForCh + i] = body[i] * scale;
     await yieldToBrowser();
   }
   return impulse;

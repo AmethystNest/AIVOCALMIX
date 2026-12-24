@@ -74,6 +74,19 @@ jobs:
         run: node tests/smoke.cjs
       - name: Source replacement
         run: node tests/source-replacement-browser.cjs
+      - name: Noise reduction toggle (Mix with it off and on)
+        run: node tests/noise-reduction-browser.cjs
+      - name: Home start panel (loads through Upload, starts Analyze; saves screenshots)
+        run: node tests/home-start-browser.cjs
+      - name: Three steps (step bar, sub-tabs; screenshots in the log)
+        run: node tests/three-steps-browser.cjs
+      - name: Keep Home screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-start-${{ matrix.browser }}
+          path: test-output/home-start-*.png
+          if-no-files-found: ignore
       - name: Loudness and true peak reference
         run: node tests/loudness-reference-regression.cjs
       - name: Reference matching v2 evaluation
@@ -98,6 +111,8 @@ jobs:
         run: node tests/split-mix-browser.cjs
       - name: Split Mix with the app's own chain (byte-identical to the usual Mix)
         run: node tests/app-chain-split-browser.cjs
+      - name: Mix chain in its decided order (split = usual; prints change from the previous order)
+        run: node tests/mix-order-browser.cjs
       - name: Split Harmony render (byte-identical to the usual Harmony)
         run: node tests/split-harmony-browser.cjs
       - name: Segmented export (byte-identical to the usual export)

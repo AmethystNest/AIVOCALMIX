@@ -64,7 +64,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
     const realRandom = Math.random;
     function seeded() { let s = 4242; Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
-    async function usual(buffer, sr, chain, relation, trimLin) {
+    async function usual(buffer, sr, chain, relation, trimLin, deEss) {
       seeded();
       try {
         const res = await resampleIfNeeded(buffer, sr);
@@ -72,17 +72,18 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         const t = relation && relation.timing;
         const g = t && t.apply ? shiftSamplesNoStretch(mono, t.correctionMs, sr) : mono;
         const a = relation && relation.phraseTiming ? await applyPhraseTimingCorrection(g, relation.phraseTiming, sr) : g;
+        if (deEss) await vmPrecisionDeEsserInPlace(a, a, sr, deEss.params); // D508, as renderHarmonyProcessed
         const processed = (await renderHarmonyMonoChain(a, sr, chain)).getChannelData(0);
         const stereo = await renderHarmonyStereoWiden(processed, sr, widen.width, widen.doublerBehind, trimLin);
         return { processed, stereo };
       } finally { Math.random = realRandom; }
     }
-    async function split(buffer, sr, chain, relation, trimLin, settings) {
+    async function split(buffer, sr, chain, relation, trimLin, settings, deEss) {
       seeded();
       globalThis.VM_FORCE_SPLIT_HARMONY = settings;
       globalThis.VM_LAST_SPLIT_HARMONY_STATS = null;
       try {
-        const prepared = await prepareSplitHarmony(buffer, sr, chain, relation);
+        const prepared = await prepareSplitHarmony(buffer, sr, chain, relation, deEss);
         const processed = await renderSplitHarmonyChain(prepared, sr, chain);
         const stereo = await renderSplitHarmonyWiden(processed, sr, widen.width, widen.doublerBehind, trimLin);
         return { processed, stereo, stats: globalThis.VM_LAST_SPLIT_HARMONY_STATS };
@@ -141,6 +142,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       };
       const cases = [
         { label: 'usual', chain: chains.usual, stereo: true, relation, trim: 0.8 },
+        { label: 'deEss', chain: chains.usual, stereo: true, relation, trim: 0.8, deEss: { name: 'deEsser', params: { freqHz: 6000, thresholdDb: -24, ratio: 6, maxReductionDb: 10 } } },
         { label: 'usual-hot', chain: chains.usual, stereo: true, relation: null, trim: 6 },
         { label: 'boost', chain: chains.boost, stereo: false, relation, trim: 1 },
         { label: 'noReverb', chain: chains.noReverb, stereo: true, relation: null, trim: 1.2 },
@@ -149,7 +151,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         if (sr === 48000 && c.label === 'boost') continue;
         const buffer = makeBuffer(sr, c.stereo ? [L, R] : [L]);
         const t0 = performance.now();
-        const ref = await usual(buffer, sr, fresh(c.chain), c.relation, c.trim);
+        const ref = await usual(buffer, sr, fresh(c.chain), c.relation, c.trim, c.deEss);
         const t1 = performance.now();
         let usualVaries = false;
         for (let r = 0; r < 2; r++) {
@@ -158,7 +160,7 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
         }
         for (const [sname, settings] of Object.entries(settingsList)) {
           const t2 = performance.now();
-          const got = await split(buffer, sr, fresh(c.chain), c.relation, c.trim, settings);
+          const got = await split(buffer, sr, fresh(c.chain), c.relation, c.trim, settings, c.deEss);
           const t3 = performance.now();
           const cmp = compare(ref, got);
           // Preview's volume change widens the kept processed Harmony again.

@@ -135,7 +135,7 @@ function vmSegmentedSongInputs(options) {
     sr, vocal, harmony, inst,
     correction, correctionPrerolls,
     instTreated: !(preset.gainDb === 0 && preset.highShelfDb === 0),
-    ducking: duckingStep ? { amount: duckingStep.params.amount } : null,
+    ducking: duckingStep ? { amount: duckingStep.params.amount, lowHz: duckingStep.params.lowHz, highHz: duckingStep.params.highHz } : null,
     section,
     lenV, lenH, lenC0, lenI, lenF,
     c0Channels, songChannels,
@@ -253,8 +253,9 @@ function vmSegmentSame(render, renderStart, tail, from, to) {
 // Ducking gain (computeDuckingGainCurveFromAudioBuffer) fused into one pass:
 // the second smoothing pass only needs the first-pass value at the same index
 // and the first-pass value at index 0.
-function vmSegmentDuckingState(sr, amount) {
+function vmSegmentDuckingState(sr, amount, band) {
   return {
+    band, // vmCreateDuckBand (D501) or null
     attack: Math.exp(-1 / (sr * 0.035)),
     release: Math.exp(-1 / (sr * 0.45)),
     smoothCoef: Math.exp(-1 / (sr * 0.12)),
@@ -262,8 +263,8 @@ function vmSegmentDuckingState(sr, amount) {
     level: 0,
     smoothed: 0,
     started: false,
-    snapshot() { return { level: this.level, smoothed: this.smoothed, started: this.started }; },
-    restore(s) { this.level = s.level; this.smoothed = s.smoothed; this.started = s.started; },
+    snapshot() { return { level: this.level, smoothed: this.smoothed, started: this.started, band: this.band ? this.band.snapshot() : null }; },
+    restore(s) { this.level = s.level; this.smoothed = s.smoothed; this.started = s.started; if (this.band) this.band.restore(s.band); },
   };
 }
 
@@ -364,7 +365,9 @@ function vmCreateStreamingLimiter(numCh, n, sr, ceilingDb, lookaheadMs, releaseM
 function vmCreateSegmentedSongReader(plan, mode) {
   const sr = plan.sr;
   const O = plan.check;
-  const duck = plan.ducking ? vmSegmentDuckingState(sr, plan.ducking.amount) : null;
+  const duck = plan.ducking
+    ? vmSegmentDuckingState(sr, plan.ducking.amount, plan.inst ? vmCreateDuckBand(plan.inst.numberOfChannels, sr, plan.ducking) : null)
+    : null;
   const sec = plan.section && !mode.prepass ? { cur: 0, smoothCoef: Math.exp(-1 / (sr * 1.5)) } : null;
   const sums = plan.section && mode.prepass ? new Float64Array(plan.section.numWindows) : null;
   const instCh = plan.inst ? plan.inst.numberOfChannels : 0;
@@ -439,7 +442,8 @@ function vmCreateSegmentedSongReader(plan, mode) {
         if (!duck.started) { duck.smoothed = g1 || 1; duck.started = true; }
         duck.smoothed = duck.smoothCoef * duck.smoothed + (1 - duck.smoothCoef) * g1;
         const g = Math.fround(duck.smoothed);
-        for (let ch = 0; ch < instCh; ch++) instT[ch][t] = part.it[ch][t] * g;
+        if (duck.band) for (let ch = 0; ch < instCh; ch++) instT[ch][t] = part.it[ch][t] + (g - 1) * vmDuckBandStep(duck.band, ch, part.it[ch][t]);
+        else for (let ch = 0; ch < instCh; ch++) instT[ch][t] = part.it[ch][t] * g;
       }
       for (let ch = 0; ch < instCh; ch++) instT[ch].set(part.it[ch].subarray(duckEnd, n), duckEnd);
       part.instT = instT;
@@ -969,11 +973,13 @@ async function vmExportYouTubeSegmented(plan, statusEl, options) {
   const shouldCancel = options.shouldCancel;
   const targetSr = options.targetSr;
   const bitDepth = options.bitDepth;
-  const ceilingDb = -1.5;
+  // D509: YouTube by default; other posting targets (VM_LOUDNESS_TARGETS).
+  const target = options.target || { lufs: -14, ceilingDb: -1.5, label: 'YouTube', suffix: 'youtube_master' };
+  const ceilingDb = target.ceilingDb;
   const ceilingLin = Math.pow(10, ceilingDb / 20);
-  const targetLufs = -14.0;
+  const targetLufs = target.lufs;
   let passNo = 0;
-  const label = (what) => `YouTube用書き出し(分割処理${++passNo}): ${what}`;
+  const label = (what) => `${target.label}用書き出し(分割処理${++passNo}): ${what}`;
   let corrected = null;
   const measure = async (gains, what) => vmSegmentedPass(plan, {
     mastered: true, ceilingDb, corrected, srcGains: gains, srcTp: true, srcLufs: true, shouldCancel,
@@ -1046,7 +1052,7 @@ async function vmExportYouTubeSegmented(plan, statusEl, options) {
   const postStep = postTpStep(post.targetTp);
   if (postStep != null) targetGains.push(postStep);
 
-  const filename = `vocal_mix_youtube_master_${bitDepth}bit_${targetSr}hz.wav`;
+  const filename = `vocal_mix_${target.suffix}_${bitDepth}bit_${targetSr}hz.wav`;
   const encoded = await vmSegmentedPass(plan, {
     mastered: true, ceilingDb, corrected, srcGains: gains, targetSr, targetGains, shouldCancel,
     encode: { filename, bitDepth, statusEl },

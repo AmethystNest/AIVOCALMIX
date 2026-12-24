@@ -8,6 +8,7 @@
 // sources are seeded as in baseline-metrics.
 // Needs the local server on port 8765.
 const path = require('path');
+const { openScreen } = require('./ui-nav.cjs');
 const crypto = require('crypto');
 const assert = require('node:assert/strict');
 let playwright;
@@ -53,20 +54,20 @@ async function run(browser, useV2, rerenderMix = false) {
   await page.waitForFunction(() => !document.querySelector('#btnAnalyze').disabled, null, { timeout: 60000 });
   await page.locator('#btnAnalyze').click();
   await page.waitForFunction(() => document.body.dataset.screen === 'analysis' && !state.isAnalyzing, null, { timeout: 180000 });
-  await page.locator('.tab-btn[data-screen="mix"]').click();
+  await openScreen(page, 'mix');
   await page.locator('#btnRenderMix').click();
   await page.waitForFunction(() => !document.querySelector('#btnDownloadMix').disabled && !state.isRendering, null, { timeout: 180000 });
-  await page.locator('.tab-btn[data-screen="preview"]').click();
+  await openScreen(page, 'preview');
   await page.evaluate(() => document.querySelectorAll('details').forEach(d => { if (d.querySelector('#fileReference')) d.open = true; }));
   await page.locator('#fileReference').setInputFiles({ name: 'reference.wav', mimeType: 'audio/wav', buffer: referenceWav() });
   await page.waitForFunction(() => !!state.referenceBuffer, null, { timeout: 60000 });
   if (rerenderMix) {
     // Needed on code before the reference-upload fix, where loading a reference
     // marked the Mix result as stale. Used to compare v1 output across versions.
-    await page.locator('.tab-btn[data-screen="mix"]').click();
+    await openScreen(page, 'mix');
     await page.locator('#btnRenderMix').click();
     await page.waitForFunction(() => !document.querySelector('#btnDownloadMix').disabled && !state.isRendering && !!getLatestSongBuffer(), null, { timeout: 180000 });
-    await page.locator('.tab-btn[data-screen="preview"]').click();
+    await openScreen(page, 'preview');
   } else {
     assert.ok(await page.evaluate(() => !!getLatestSongBuffer()), 'loading a reference invalidated the Mix result');
   }
@@ -106,7 +107,7 @@ async function run(browser, useV2, rerenderMix = false) {
   };
   const exports = {};
   for (const [mode, button] of [['normal', '#btnExport'], ['youtube', '#btnExport'], ['premaster', '#btnExportMaster']]) {
-    await page.locator('.tab-btn[data-screen="export"]').click();
+    await openScreen(page, 'export');
     await page.locator('#exportSampleRate').selectOption('44100');
     await page.locator('#exportBitDepth').selectOption('16');
     if (mode !== 'premaster') await page.locator('#exportFinishMode').selectOption(mode);
@@ -120,7 +121,7 @@ async function run(browser, useV2, rerenderMix = false) {
   }
   // Changing an FX setting makes the corrected song stale: Preview and Export
   // fall back to the uncorrected Mix until FX/correction are applied again.
-  await page.locator('.tab-btn[data-screen="fx"]').click();
+  await openScreen(page, 'fx');
   await page.evaluate(() => { const el = document.getElementById('fxReverbMix'); el.value = '0.3'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
   const invalidated = await page.evaluate(() => getActiveReferenceCorrection() === null && getLatestSongBuffer() !== state.referenceMatchedBuffer);
   const file = { suggestedFilename: () => exports.normal.file };

@@ -31,7 +31,7 @@ function vmLeanKeptCopies() {
 // (renderMixVocal, then the safety limiter at -0.1 dB).
 async function vmRenderMixVocalPreTrim(sr) {
   const vocal = state.vocalBuffer;
-  if (!vocal || !state.chain) throw new Error('先にMixタブでレンダリングしてください');
+  if (!vocal || !state.chain) throw new Error('先に「仕上げ」で「仕上げる」を押してください');
   const vocalL = vocal.getChannelData(0);
   const vocalR = vocal.numberOfChannels > 1 ? vocal.getChannelData(1) : vocalL;
   // The render marks chain steps it has already applied (the precision
@@ -137,7 +137,7 @@ function vmRestoreMixSongSoon() {
     } catch (e) {
       console.warn('[lean-copies/restore-mix-song]', e);
       const statusEl = typeof document !== 'undefined' ? document.getElementById('previewStatus') : null;
-      if (statusEl) statusEl.textContent = 'MIX結果の準備に失敗しました。Mixタブで再レンダリングしてください';
+      if (statusEl) statusEl.textContent = 'MIX結果の準備に失敗しました。「仕上げ」でもう一度「仕上げる」を押してください';
     } finally {
       vmMixSongRestore = null;
     }

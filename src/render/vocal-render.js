@@ -5,7 +5,22 @@
 async function applyPreProcessingSteps(samplesL, samplesR, sr, chain, onStepProgress) {
   let outL = samplesL, outR = samplesR;
   for (const step of chain) {
-    if (step.name === 'gainRider') {
+    if (step.name === 'noiseReduction') {
+      // In place on two separate copies (also for a mono take, which arrives
+      // as the same array twice), like the in-place path
+      // (src/dsp/inplace-preprocess.js, split-mix.js), so both give the same samples.
+      const l = Float32Array.from(outL), r = Float32Array.from(outR);
+      step.result = await vmNoiseReductionInPlace(l, r, sr, step.params);
+      outL = l; outR = r;
+    } else if (step.name === 'inputLevel') {
+      // D499: one gain for the whole take, before the level-dependent steps.
+      const g = Math.pow(10, step.params.gainDb / 20);
+      const l = new Float32Array(outL.length);
+      for (let i = 0; i < l.length; i++) l[i] = outL[i] * g;
+      let r = l;
+      if (outR !== outL) { r = new Float32Array(outR.length); for (let i = 0; i < r.length; i++) r[i] = outR[i] * g; }
+      outL = l; outR = r;
+    } else if (step.name === 'gainRider') {
       try {
         const ridden = await applyGainRidingStereoCooperative(outL, outR, sr, step.params);
         outL = ridden.left;
@@ -116,6 +131,10 @@ async function applyPreProcessingSteps(samplesL, samplesR, sr, chain, onStepProg
         console.warn('[precision-compressor/fallback-webaudio]', e);
         vmPrecisionCompressorApplied.delete(step);
       }
+    } else if (step.name === 'plosiveRepair') {
+      const repaired = await applyPlosiveRepairStereoCooperative(outL, outR, sr, step.params);
+      outL = repaired.left;
+      outR = repaired.right;
     } else if (step.name === 'breathControl') {
       try {
         const breathed = await detectAndReduceBreathsStereoCooperative(
@@ -244,10 +263,20 @@ async function vmMixReverbImpulse(sr, p) {
 }
 
 // dry * dryGain + reverb, written into the next render's source buffer.
-async function vmApplyMixReverb(before, target, impulse, dryGain) {
+// wet (optional, D507): a reader whose next() gives the return's multiplier
+// for each frame in order (section-aware space, src/dsp/section-space.js).
+async function vmApplyMixReverb(before, target, impulse, dryGain, wet) {
   const inL = before.getChannelData(0), inR = before.getChannelData(1);
   const outL = target.getChannelData(0), outR = target.getChannelData(1);
   await vmAppConvolveStereoBlocks(inL, inR, [impulse], 0, (q, base, wetL, wetR, count) => {
+    if (wet) {
+      for (let i = 0; i < count; i++) {
+        const k = wet.next();
+        outL[base + i] = Math.fround(inL[base + i] * dryGain) + wetL[i] * k;
+        outR[base + i] = Math.fround(inR[base + i] * dryGain) + wetR[i] * k;
+      }
+      return;
+    }
     for (let i = 0; i < count; i++) {
       outL[base + i] = Math.fround(inL[base + i] * dryGain) + wetL[i];
       outR[base + i] = Math.fround(inR[base + i] * dryGain) + wetR[i];
@@ -270,7 +299,7 @@ async function renderChainGraph(sr, chain, sourceFrames, totalFrames, fillSource
 
   let node = src;
   for (const step of chain) {
-    if (step.name === 'gainRider' || step.name === 'expander' || step.name === 'clickReduction' || step.name === 'breathControl' || step.name === 'dynamicEQ' || step.name === 'sectionBalance' || step.name === 'reverbTailGate' || step.name === 'clipRepair' || step.name === 'sibilanceAwareExciter') {
+    if (step.name === 'noiseReduction' || step.name === 'inputLevel' || step.name === 'gainRider' || step.name === 'expander' || step.name === 'clickReduction' || step.name === 'breathControl' || step.name === 'dynamicEQ' || step.name === 'sectionBalance' || step.name === 'reverbTailGate' || step.name === 'clipRepair' || step.name === 'sibilanceAwareExciter' || step.name === 'plosiveRepair') {
       continue; // applyPreProcessingStepsで既に適用済み(サンプル配列への前処理)
     } else if (step.name === 'highpass' || step.name === 'dcBlock') {
       const f = offlineCtx.createBiquadFilter();
@@ -389,7 +418,7 @@ async function renderChainGraph(sr, chain, sourceFrames, totalFrames, fillSource
       node.connect(dryGain); dryGain.connect(sumP);
       node.connect(heavyComp); heavyComp.connect(parallelGain); parallelGain.connect(sumP);
       node = sumP;
-    } else if (step.name === 'gain') {
+    } else if (step.name === 'gain' || step.name === 'outputLevel') {
       const g = offlineCtx.createGain();
       g.gain.value = Math.pow(10, step.params.gainDb / 20);
       node.connect(g); node = g;
@@ -415,6 +444,9 @@ async function renderChainGraph(sr, chain, sourceFrames, totalFrames, fillSource
       const shaper = offlineCtx.createWaveShaper(); shaper.curve = buildSaturationCurve(step.params.drive, step.params.asymmetric);
       shaper.oversample = '4x'; // 同上(エイリアシングによる濁りを防ぐ)
       node.connect(shaper); node = shaper;
+    } else if (step.name === 'tempoDelay') {
+      // Rendered only by the chain-ordered Mix (src/render/mix-ordered.js);
+      // the old order (VM_LEGACY_MIX_ORDER) leaves it out.
     } else if (step.name === 'shortDelay') {
       const delay = offlineCtx.createDelay(0.5); delay.delayTime.value = step.params.timeMs / 1000;
       const fb = offlineCtx.createGain(); fb.gain.value = step.params.feedback;

@@ -13,6 +13,7 @@
 // Requires the local server used by smoke.cjs (port 8765). Chromium numbers do
 // not represent iPhone Safari; timings are informational, not assertions.
 const path = require('path');
+const { openScreen } = require('./ui-nav.cjs');
 const fs = require('fs');
 const crypto = require('crypto');
 function loadChromium() {
@@ -227,7 +228,7 @@ async function runOnce(browser, inputs, runTag) {
   const wall = {};
   const time = async (name, fn) => { const t = Date.now(); await fn(); wall[name] = Date.now() - t; };
   const download = async (setup, button = '#btnExport') => {
-    await page.locator('.tab-btn[data-screen="export"]').click();
+    await openScreen(page, 'export');
     await setup();
     // D495: the Retsu premaster card is hidden for now; the export path is still tested.
     if (button === '#btnExportMaster') await page.evaluate(() => { document.querySelector('.export-card-retsu').hidden = false; });
@@ -259,7 +260,7 @@ async function runOnce(browser, inputs, runTag) {
       await page.locator('#btnAnalyze').click();
       await page.waitForFunction(() => document.body.dataset.screen === 'analysis' && !state.isAnalyzing, null, { timeout: 180000 });
     });
-    await page.locator('.tab-btn[data-screen="mix"]').click();
+    await openScreen(page, 'mix');
     await time('mix', async () => {
       await page.locator('#btnRenderMix').click();
       await page.waitForFunction(() => !document.querySelector('#btnDownloadMix').disabled && !state.isRendering, null, { timeout: 180000 });

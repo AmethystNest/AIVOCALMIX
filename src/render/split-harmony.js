@@ -268,7 +268,7 @@ async function vmStreamingLinkedLimiterInPlace(channels, sr, ceilingDb, lookahea
 // Step 1: the mono buffer with the timing-corrected Harmony in it
 // (resampleIfNeeded, monoFromAudioBuffer, shiftSamplesNoStretch,
 // applyPhraseTimingCorrection of the usual path).
-async function prepareSplitHarmony(harmonyBuffer, sr, chain, relation) {
+async function prepareSplitHarmony(harmonyBuffer, sr, chain, relation, deEssStep) {
   const layout = vmSplitHarmonyLayout(harmonyBuffer, sr, chain);
   let src = await resampleIfNeeded(harmonyBuffer, sr);
   const n = src.length;
@@ -285,6 +285,8 @@ async function prepareSplitHarmony(harmonyBuffer, sr, chain, relation) {
   if (timing && timing.apply) vmShiftSamplesInPlace(head, timing.correctionMs, sr);
   if (typeof yieldToBrowser === 'function') await yieldToBrowser();
   if (relation && relation.phraseTiming) await vmPhraseTimingInPlace(head, relation.phraseTiming, sr);
+  // D508: the Harmony de-esser, on the same samples as the usual path.
+  if (deEssStep) await vmPrecisionDeEsserInPlace(head, head, sr, deEssStep.params);
   return { samples: out, frames: n };
 }
 

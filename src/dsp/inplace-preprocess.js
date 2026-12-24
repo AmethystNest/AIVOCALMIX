@@ -378,7 +378,7 @@ async function vmPrecisionDeEsserInPlace(left, right, sr, params) {
   const thresholdDb = Number.isFinite(params.thresholdDb) ? params.thresholdDb : -26;
   const ratio = Math.max(1, Number.isFinite(params.ratio) ? params.ratio : 4);
   const kneeDb = 4;
-  const maxReductionDb = 9;
+  const maxReductionDb = Number.isFinite(params.maxReductionDb) ? params.maxReductionDb : 9; // D508: Harmony uses more
   const hpC = vmInplaceHighpassCoeffs(sr, freqHz, 0.7071);
   const detLF = await vmCreateStreamingBiquad(hpC), detRF = await vmCreateStreamingBiquad(hpC);
   const n = Math.min(left.length, right.length);
@@ -544,7 +544,13 @@ async function vmBreathControlInPlace(left, right, sr, opts) {
 // the error goes to the caller, which starts over on the usual path.
 async function applyPreProcessingStepsInPlace(left, right, sr, chain, onStepProgress) {
   for (const step of chain) {
-    if (step.name === 'gainRider') {
+    if (step.name === 'noiseReduction') {
+      step.result = await vmNoiseReductionInPlace(left, right, sr, step.params);
+    } else if (step.name === 'inputLevel') {
+      const g = Math.pow(10, step.params.gainDb / 20);
+      for (let i = 0; i < left.length; i++) left[i] *= g;
+      if (right !== left) for (let i = 0; i < right.length; i++) right[i] *= g;
+    } else if (step.name === 'gainRider') {
       await vmGainRiderInPlace(left, right, sr, step.params);
     } else if (step.name === 'sibilanceAwareExciter') {
       await vmSibilanceExciterInPlace(left, right, sr, step.params);
@@ -556,6 +562,8 @@ async function applyPreProcessingStepsInPlace(left, right, sr, chain, onStepProg
       await vmExpanderInPlace(left, right, sr, step.params.thresholdDb, step.params.ratio, step.params.attackMs, step.params.releaseMs);
     } else if (step.name === 'clickReduction') {
       await vmClickReductionInPlace(left, right, sr);
+    } else if (step.name === 'plosiveRepair') {
+      await vmPlosiveRepairInPlace(left, right, sr, step.params);
     } else if (step.name === 'dynamicEQ') {
       await vmDynamicEqInPlace(left, right, sr, step.params.freqHz, step.params.q, step.params.thresholdRatio, step.params.maxCutDb);
     } else if (step.name === 'deEsser') {
