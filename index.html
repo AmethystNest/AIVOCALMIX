@@ -25,7 +25,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles/app.css?v=v107o-d507-section-space">
+<link rel="stylesheet" href="./styles/app.css?v=v107p-d508-harmony-deess">
 
 
 <!-- v80-D5 STATE STABILITY CONTRACT
@@ -41,13 +41,13 @@
   Rejected outer leaf/vine ornament must not be reintroduced.
   UI-only revisions must not alter DSP code paths.
 -->
-<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107o-d507-section-space">
+<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107p-d508-harmony-deess">
 
 
-<script src="./src/ui/hard-reset.js?v=v107o-d507-section-space"></script>
+<script src="./src/ui/hard-reset.js?v=v107p-d508-harmony-deess"></script>
 
 
-<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107o-d507-section-space">
+<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107p-d508-harmony-deess">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AIVOCALMIX">
 <meta property="og:url" content="https://AmethystNest.github.io/AIVOCALMIX/">
@@ -331,6 +331,14 @@
         </select>
       </div>
       <p class="lead" id="uploadHarmonyPresetDesc" style="margin-top:-8px;"></p>
+      <div class="fx-row upload-control-card">
+        <label for="harmonyDeEss">ハモリのサ行</label>
+        <select id="harmonyDeEss" style="flex:1;">
+          <option value="off">そのまま</option>
+          <option value="standard" selected>抑える(標準)</option>
+          <option value="strong">強く抑える</option>
+        </select>
+      </div>
 
       <div class="upload-section-kicker">Instrumental / 伴奏</div>
       <div class="fx-row upload-control-card">
@@ -891,46 +899,46 @@
 </div>
 </div>
 
-<script src="./src/navigation-guard.js?v=v107o-d507-section-space"></script>
-<script src="./src/audio/wav-codec.js?v=v107o-d507-section-space"></script>
-<script src="./src/audio/render-memory-preflight.js?v=v107o-d507-section-space"></script>
-<script src="./src/analysis/spectrum-core.js?v=v107o-d507-section-space"></script>
-<script src="./src/analysis/vocal-analysis.js?v=v107o-d507-section-space"></script>
-<script src="./src/analysis/tempo.js?v=v107o-d507-section-space"></script>
-<script src="./src/dsp/sample-dsp.js?v=v107o-d507-section-space"></script>
-<script src="./src/audio/loudness.js?v=v107o-d507-section-space"></script>
-<script src="./src/audio/sample-peak.js?v=v107o-d507-section-space"></script>
-<script src="./src/audio/hq-resampler.js?v=v107o-d507-section-space"></script>
-<script src="./src/audio/true-peak.js?v=v107o-d507-section-space"></script>
-<script src="./src/dsp/cooperative-dsp.js?v=v107o-d507-section-space"></script>
-<script src="./src/dsp/app-convolver.js?v=v107o-d507-section-space"></script>
-<script src="./src/dsp/section-space.js?v=v107o-d507-section-space"></script>
-<script src="./src/dsp/tempo-delay.js?v=v107o-d507-section-space"></script>
-<script src="./src/dsp/plosive.js?v=v107o-d507-section-space"></script>
-<script src="./src/dsp/inplace-preprocess.js?v=v107o-d507-section-space"></script>
-<script src="./src/harmony/harmony-analysis.js?v=v107o-d507-section-space"></script>
-<script src="./src/dsp/dc-block.js?v=v107o-d507-section-space"></script>
-<script src="./src/render/vocal-render.js?v=v107o-d507-section-space"></script>
-<script src="./src/render/split-mix.js?v=v107o-d507-section-space"></script>
-<script src="./src/render/mix-ordered.js?v=v107o-d507-section-space"></script>
-<script src="./src/render/harmony-render.js?v=v107o-d507-section-space"></script>
-<script src="./src/render/split-harmony.js?v=v107o-d507-section-space"></script>
-<script src="./src/export/youtube-master.js?v=v107o-d507-section-space"></script>
-<script src="./src/export/premaster.js?v=v107o-d507-section-space"></script>
-<script src="./src/export/segmented-export.js?v=v107o-d507-section-space"></script>
-<script src="./src/render/split-assembly.js?v=v107o-d507-section-space"></script>
-<script src="./src/render/lean-copies.js?v=v107o-d507-section-space"></script>
-<script src="./src/decision/mix-decision.js?v=v107o-d507-section-space"></script>
-<script src="./src/reference/reference-match-v2.js?v=v107o-d507-section-space"></script>
-<script src="./src/reference/reference-correction.js?v=v107o-d507-section-space"></script>
-<script src="./src/audio/upload-decode.js?v=v107o-d507-section-space"></script>
-<script src="./src/audio/audio-session.js?v=v107o-d507-section-space"></script>
-<script src="./src/app/core-state.js?v=v107o-d507-section-space"></script>
-<script src="./src/ui/progress.js?v=v107o-d507-section-space"></script>
-<script src="./src/audio/mix-combine.js?v=v107o-d507-section-space"></script>
-<script src="./src/analysis/buffer-spectrum.js?v=v107o-d507-section-space"></script>
-<script src="./src/export/device-save.js?v=v107o-d507-section-space"></script>
-<script src="./src/render/fx-render.js?v=v107o-d507-section-space"></script>
+<script src="./src/navigation-guard.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/wav-codec.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/render-memory-preflight.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/analysis/spectrum-core.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/analysis/vocal-analysis.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/analysis/tempo.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/dsp/sample-dsp.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/loudness.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/sample-peak.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/hq-resampler.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/true-peak.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/dsp/cooperative-dsp.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/dsp/app-convolver.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/dsp/section-space.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/dsp/tempo-delay.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/dsp/plosive.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/dsp/inplace-preprocess.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/harmony/harmony-analysis.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/dsp/dc-block.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/render/vocal-render.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/render/split-mix.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/render/mix-ordered.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/render/harmony-render.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/render/split-harmony.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/export/youtube-master.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/export/premaster.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/export/segmented-export.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/render/split-assembly.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/render/lean-copies.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/decision/mix-decision.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/reference/reference-match-v2.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/reference/reference-correction.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/upload-decode.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/audio-session.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/app/core-state.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/ui/progress.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/audio/mix-combine.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/analysis/buffer-spectrum.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/export/device-save.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/render/fx-render.js?v=v107p-d508-harmony-deess"></script>
 <script id="app-script">
 /* BUILD 2026-retsu-vocalmix-v80-D6-error-boundary */
 /* =========================================================
@@ -3070,7 +3078,7 @@ const VM_DEFAULT_UI_SETTINGS = Object.freeze({
   vocalMultiband:false, vocalParallelComp:false, vocalRecordingSource:false, vocalReverbAuto:true,
   vocalThickenDelay:false, vocalReverbTailGate:false, vocalClipRepair:false, vocalPlosive:'standard',
   vocalTempoDelay:'off', vocalTempoDelayAmount:'standard', vocalTempoSource:'auto', fxDelaySync:'manual', vocalSectionStyle:'off',
-  harmonyPreset:'natural', instTreatment:'natural',
+  harmonyPreset:'natural', harmonyDeEss:'standard', instTreatment:'natural',
   fxTarget:'vocal', fxReverbMix:'0.2', fxReverbDecay:'1.2', fxReverbType:'plate',
   fxDoublerOn:false, fxDoublerDepth:'0.4', fxDriveOn:false, fxDriveAmount:'0.12', fxDriveCharacter:'asymmetric'
 });
@@ -4419,7 +4427,8 @@ async function updateHarmonyChainDisplay(options = {}) {
   const resolvedPresetKey = HARMONY_PRESETS[autoResolved.key] && autoResolved.key !== 'auto'
     ? autoResolved.key
     : 'natural';
-  const rules = getHarmonyRulesForPreset(resolvedPresetKey);
+  const deEssEl = document.getElementById('harmonyDeEss');
+  const rules = Object.assign({}, getHarmonyRulesForPreset(resolvedPresetKey), { deEss: { mode: deEssEl ? deEssEl.value : 'standard' } });
   const chain = decideHarmonyChain(
     state.vocalAnalysis.rmsDbfs,
     harmonyAnalysis.rmsDbfs,
@@ -4462,6 +4471,9 @@ document.getElementById('harmonyPreset').addEventListener('change', () => {
   updateUploadPresetDetail();
   if (state._harmonyAnalysisCache) updateHarmonyChainDisplay();
 });
+document.getElementById('harmonyDeEss').addEventListener('change', () => {
+  if (state._harmonyAnalysisCache) updateHarmonyChainDisplay();
+});
 // D47: HARMONY_PRESETS初期化後なので安全に初期表示を同期できる。
 updateUploadPresetDetail();
 
@@ -4477,6 +4489,8 @@ for (const id of VM_MIX_INVALIDATE_IDS) {
 }
 const vmHarmonyPresetEl=document.getElementById('harmonyPreset');
 if (vmHarmonyPresetEl) vmHarmonyPresetEl.addEventListener('change',()=>markMixConfigChanged('harmony'));
+const vmHarmonyDeEssEl=document.getElementById('harmonyDeEss');
+if (vmHarmonyDeEssEl) vmHarmonyDeEssEl.addEventListener('change',()=>markMixConfigChanged('harmony'));
 
 // ハモリ単体の処理チェーンをレンダリングする。btnRenderMixから呼ばれる
 // (以前は別ボタン/別タブだったが、「Harmonyタブが要らない、1回のMIXでまとめて」
@@ -4521,11 +4535,11 @@ function vmSplitHarmonyCanFallBack(plan, e) {
 
 // Harmony EQ/compressor/reverb (mono) on the planned path; the usual path
 // when the split one cannot finish and the usual one fits.
-async function renderHarmonyProcessed(sr, monoChain, relation, plan) {
+async function renderHarmonyProcessed(sr, monoChain, relation, plan, deEssStep) {
   if (plan.split) {
     try {
       await taskProgressUpdate('mix', 73, 'Harmonyタイミング補正中');
-      const prepared = await prepareSplitHarmony(state.harmonyBuffer, sr, monoChain, relation);
+      const prepared = await prepareSplitHarmony(state.harmonyBuffer, sr, monoChain, relation, deEssStep);
       await taskProgressUpdate('mix', 76, 'Harmony EQ・コンプ・残響を分割レンダリング中');
       return await renderSplitHarmonyChain(prepared, sr, monoChain, (f) => {
         taskProgressUpdate('mix', 76 + Math.min(1, f) * 4, 'Harmony EQ・コンプ・残響を分割レンダリング中');
@@ -4546,6 +4560,7 @@ async function renderHarmonyProcessed(sr, monoChain, relation, plan) {
   await yieldToBrowser();
   const alignedHarmonySamples = relation && relation.phraseTiming ? await applyPhraseTimingCorrection(globallyAligned, relation.phraseTiming, sr) : globallyAligned;
   await yieldToBrowser();
+  if (deEssStep) await vmPrecisionDeEsserInPlace(alignedHarmonySamples, alignedHarmonySamples, sr, deEssStep.params);
 
   // 1. EQ/コンプ/トランジェント強調/リバーブをモノでレンダリング
   await taskProgressUpdate('mix', 76, 'Harmony EQ・コンプ・残響をレンダリング中');
@@ -4569,10 +4584,12 @@ async function renderHarmonyStem(sr) {
   await updateHarmonyChainDisplay({ rendering: true });
   if (!state._harmonyComputed) throw new Error('Harmonyチェーンを生成できませんでした');
   const { chain, rules, relation } = state._harmonyComputed;
-  const monoChain = chain.filter(s => s.name !== 'timingAlign' && s.name !== 'phraseTimingAlign');
+  // D508: ハモリのディ・エッサーはグラフではなくサンプルで(タイミング補正の後、EQより前に)。
+  const deEssStep = chain.find((s) => s.name === 'deEsser') || null;
+  const monoChain = chain.filter(s => s.name !== 'timingAlign' && s.name !== 'phraseTimingAlign' && s.name !== 'deEsser');
   const plan = planHarmonyRender(state.harmonyBuffer, sr, monoChain, relation);
 
-  const processedSamples = await renderHarmonyProcessed(sr, monoChain, relation, plan);
+  const processedSamples = await renderHarmonyProcessed(sr, monoChain, relation, plan, deEssStep);
   // Previewタブでの音量再調整を高速化するため、自動トリムをかける"前"の
   // 処理済み信号を保持しておく(EQ/コンプ/リバーブを毎回やり直さずに済む)。
   state.harmonyProcessedPreTrim = processedSamples;
@@ -6017,7 +6034,7 @@ const VM_PREFS_KEY='aivocalmix.v80.uiPrefs.v1';
 const VM_PREF_IDS=Object.freeze([
   'mixPreset','vocalDistance','vocalAirEnhance','vocalBreathControl','vocalSectionBalance',
   'vocalDucking','vocalMultiband','vocalParallelComp','vocalRecordingSource','vocalReverbAuto',
-  'vocalThickenDelay','vocalReverbTailGate','vocalClipRepair','vocalPlosive','vocalTempoDelay','vocalTempoDelayAmount','vocalTempoSource','vocalTempoBpm','vocalSectionStyle','harmonyPreset','instTreatment',
+  'vocalThickenDelay','vocalReverbTailGate','vocalClipRepair','vocalPlosive','vocalTempoDelay','vocalTempoDelayAmount','vocalTempoSource','vocalTempoBpm','vocalSectionStyle','harmonyPreset','harmonyDeEss','instTreatment',
   'fxTarget','fxReverbMix','fxReverbDecay','fxReverbType','fxDelayTime','fxDelayFeedback','fxDelayMix',
   'fxDoublerOn','fxDoublerDepth','fxDriveOn','fxDriveAmount','fxDriveCharacter',
   'refMatchAmount','exportBitDepth','exportSampleRate','exportFinishMode'
@@ -6116,23 +6133,23 @@ setInterval(() => {
 }, 1000);
 </script>
 
-<script src="./src/pwa/lifecycle.js?v=v107o-d507-section-space"></script>
-<script src="./src/pwa/install-prompt.js?v=v107o-d507-section-space"></script>
+<script src="./src/pwa/lifecycle.js?v=v107p-d508-harmony-deess"></script>
+<script src="./src/pwa/install-prompt.js?v=v107p-d508-harmony-deess"></script>
 
 
 
-<script src="./src/audio/context-lifecycle.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/context-lifecycle.js?v=v107p-d508-harmony-deess"></script>
 
 
 
-<script src="./src/ui/page-lifecycle.js?v=v107o-d507-section-space"></script>
+<script src="./src/ui/page-lifecycle.js?v=v107p-d508-harmony-deess"></script>
 
-<script src="./src/ui/viewport-keyboard.js?v=v107o-d507-section-space"></script>
+<script src="./src/ui/viewport-keyboard.js?v=v107p-d508-harmony-deess"></script>
 
-<script src="./src/pwa/mobile-resilience.js?v=v107o-d507-section-space"></script>
+<script src="./src/pwa/mobile-resilience.js?v=v107p-d508-harmony-deess"></script>
 
 
-<script src="./src/audio/export-memory-preflight.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/export-memory-preflight.js?v=v107p-d508-harmony-deess"></script>
 
 </body>
 </html>

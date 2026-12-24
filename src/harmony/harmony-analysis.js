@@ -587,6 +587,14 @@ function decideHarmonyChain(mainRmsDbfs, harmonyRmsDbfs, mainPresence, harmonyPr
     steps.push({ name: 'peakingEq', params: { freqHz: r.airBoost.freqHz, gainDb: r.airBoost.gainDb, q: r.airBoost.q },
       reason: `超高域(${r.airBoost.freqHz}Hz付近)を軽く持ち上げて煌めきを追加(Mainの明瞭度帯域とは十分離れているため衝突しない)` });
   }
+  // D508: ハモリのサ行。メインと少しずれて重なると「ス」が二重に聞こえやすいので、
+  // メインより強めのディ・エッサーをかける(EQ・コンプ・リバーブより前に、サンプルで処理)。
+  const de = r.deEss || { mode: 'standard' };
+  if (de.mode && de.mode !== 'off' && Number.isFinite(harmonyRmsDbfs)) {
+    const strong = de.mode === 'strong';
+    steps.push({ name: 'deEsser', params: { freqHz: 6000, thresholdDb: Math.round((harmonyRmsDbfs + (strong ? -8 : -3)) * 10) / 10, ratio: strong ? 10 : 6, maxReductionDb: strong ? 14 : 10 },
+      reason: `ハモリのサ行を${strong ? '強め' : '標準'}に抑える(メインと重なったサ行が二重に聞こえないように)` });
+  }
   steps.push({ name: 'compressor', params: r.compressor, reason: 'ハモリは「支え」として強めのコンプで音量ムラを均し、常に一定の存在感にする' });
   steps.push({ name: 'reverb', params: r.reverb, reason: 'Mainより多めのリバーブで奥行きを作りMainと分離' });
 

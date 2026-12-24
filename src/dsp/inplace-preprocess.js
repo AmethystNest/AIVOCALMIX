@@ -378,7 +378,7 @@ async function vmPrecisionDeEsserInPlace(left, right, sr, params) {
   const thresholdDb = Number.isFinite(params.thresholdDb) ? params.thresholdDb : -26;
   const ratio = Math.max(1, Number.isFinite(params.ratio) ? params.ratio : 4);
   const kneeDb = 4;
-  const maxReductionDb = 9;
+  const maxReductionDb = Number.isFinite(params.maxReductionDb) ? params.maxReductionDb : 9; // D508: Harmony uses more
   const hpC = vmInplaceHighpassCoeffs(sr, freqHz, 0.7071);
   const detLF = await vmCreateStreamingBiquad(hpC), detRF = await vmCreateStreamingBiquad(hpC);
   const n = Math.min(left.length, right.length);
