@@ -166,7 +166,7 @@
         <h2>ステム別MIX方法</h2>
         <button type="button" class="secondary upload-reset-btn" id="btnResetToDefaults" onclick="return window.vmHardResetDefaultsD43(event)">標準に戻す</button>
       </div>
-      <p class="lead upload-mix-intro">Vocal・Harmony・Instrumentalそれぞれの仕上がり方を選びます。実際の処理内容は解析結果に合わせてMixタブで決定します。</p>
+      <p class="lead upload-mix-intro">Vocal・Harmony・Instrumentalそれぞれの仕上がり方を選びます。実際の処理内容は解析結果に合わせて「仕上げ」で決まります。</p>
 
       <div class="upload-section-kicker">Vocal / 基本MIX</div>
       <div class="fx-row upload-control-card">
@@ -245,7 +245,7 @@
         <input type="checkbox" id="vocalReverbAuto" checked>
         <span class="sub">ONの場合、乾いた録音(残響が少ない)と判定された時にRoom+Plateの並列リバーブ
         (濁り除去EQ付き)を自動で足す。OFFにすると自動MIXでは一切リバーブを足さない
-        (FXタブで手動リバーブをかけることは引き続き可能)</span>
+        (「響き・FX」で手動リバーブをかけることは引き続き可能)</span>
       </div>
       <div class="fx-row">
         <label>厚み用マイクロディレイ</label>
@@ -265,7 +265,7 @@
         <input type="checkbox" id="vocalClipRepair">
         <span class="sub">大きな声で録音した際に波形の頭が潰れて「ガビガビ」歪んでいる箇所を、
         推定で埋め直して軽減します(録音時に失われた音は原理的に完全復元できないため「軽減」です)。
-        Analysisタブでクリップが検出された場合に試してください</span>
+        「この録音について」でクリップが見つかった場合に試してください</span>
       </div>
 
           </div>
@@ -348,7 +348,7 @@
       </summary>
       <div class="analysis-accordion-body">
         <div id="tags"></div>
-        <p class="lead" style="margin-top:12px;">この特徴をもとに、Mixタブで必要な処理だけを選択します。</p>
+        <p class="lead" style="margin-top:12px;">この特徴をもとに、「仕上げ」で必要な処理だけを選びます。</p>
       </div>
     </details>
 
@@ -384,7 +384,7 @@
     <details class="panel mix-accordion">
       <summary>
         <span class="mix-accordion-title">MIXパターン</span>
-        <span class="mix-accordion-sub">Uploadで選択した設定</span>
+        <span class="mix-accordion-sub">「音源と設定」で選んだ内容</span>
       </summary>
       <div class="mix-accordion-body">
         <p class="lead" id="mixPresetDesc" style="margin-top:0;"></p>
@@ -409,14 +409,14 @@
         <span class="mix-accordion-sub">ハモリステム未選択</span>
       </summary>
       <div class="mix-accordion-body">
-        <p class="lead">UploadタブでHarmonyステムを選択すると、Main Vocalに馴染ませる処理を自動で追加します。ハモリ生成ではなく、既存Harmonyステムの馴染ませ処理です。</p>
+        <p class="lead">「音源と設定」でHarmonyステムを選ぶと、Main Vocalに馴染ませる処理を自動で追加します。ハモリ生成ではなく、既存Harmonyステムの馴染ませ処理です。</p>
       </div>
     </details>
 
     <details class="panel mix-accordion" id="harmonyPresetPanel" style="display:none;">
       <summary>
         <span class="mix-accordion-title">Harmonyの馴染ませ方</span>
-        <span class="mix-accordion-sub">Uploadで選択した設定</span>
+        <span class="mix-accordion-sub">「音源と設定」で選んだ内容</span>
       </summary>
       <div class="mix-accordion-body">
         <p class="lead" id="harmonyPresetDesc" style="margin:0;"></p>
@@ -436,7 +436,7 @@
     <details class="panel mix-accordion" id="instProcessPanel">
       <summary>
         <span class="mix-accordion-title">Instrumental処理</span>
-        <span class="mix-accordion-sub" id="instProcessSummary">Uploadで選択した設定</span>
+        <span class="mix-accordion-sub" id="instProcessSummary">「音源と設定」で選んだ内容</span>
       </summary>
       <div class="mix-accordion-body">
         <p class="lead" id="instProcessDesc" style="margin-top:0;"></p>
@@ -451,7 +451,7 @@
     </div>
 
     <div class="panel mix-note-panel">
-      <p class="lead" style="margin:0;">Vocal / Harmonyの最終音量はPreviewタブで調整します。</p>
+      <p class="lead" style="margin:0;">Vocal / Harmonyの最終音量は「聴きくらべ」で調整します。</p>
     </div>
 
     <div class="panel" id="harmonyDiagPanel" style="display:none;">
@@ -481,7 +481,7 @@
         </select>
       </div>
       <p class="lead" id="fxTargetHint" style="margin-top:-8px; color:#A67D84;">
-        Harmonyを選ぶには、先にMixタブで一度「Vocal+Harmony+InstrumentalをまとめてMIXレンダリング」を実行してください。
+        Harmonyを選ぶには、先に「仕上げ」で一度「仕上げる」を押してください。
         実行済みなら、このリストに"Harmony"が自動で追加されます。</p>
       <p class="lead" style="margin-top:-8px;">下記のReverb/Delay/Doublerは、選択したステムだけに適用されます。
       Vocal用とHarmony用でそれぞれ別に設定・レンダリングできます(設定を切り替えて再度レンダリングしてください)。</p>
@@ -671,8 +671,8 @@
     </div>
     <div class="panel">
       <h2>最終音量調整</h2>
-      <p class="lead" style="margin-top:-6px;">Preview画面で聴き比べながら、Vocal/Harmonyの最終的な音量をその場で
-      調整して再レンダリングできます。Mixタブの設定と連動しています(スライダーを動かすとMixタブの選択も更新されます)。
+      <p class="lead" style="margin-top:-6px;">聴き比べながら、Vocal/Harmonyの最終的な音量をその場で
+      調整して再レンダリングできます。「仕上げ」の設定と連動しています(スライダーを動かすと「仕上げ」の選択も更新されます)。
       全処理をやり直すのではなく、音量調整だけを素早く反映します。</p>
       <div class="fx-row">
         <label>Vocal音量</label>
@@ -1532,7 +1532,7 @@ function renderHistoryList() {
   const el = document.getElementById('renderHistoryList');
   if (!el) return;
   if (state.renderHistory.length === 0) {
-    el.innerHTML = '<p class="lead">まだレンダリング結果がありません。Mix/FXタブでレンダリングすると、ここに比較用として並びます。</p>';
+    el.innerHTML = '<p class="lead">まだレンダリング結果がありません。「仕上げる」や「響き・FX」でレンダリングすると、ここに比較用として並びます。</p>';
     return;
   }
   el.innerHTML = state.renderHistory.map((item, i) => `
@@ -1580,7 +1580,7 @@ function renderLatestProcessSummary() {
   if (!el) return;
   const info = state.latestRenderSummary;
   if (!info) {
-    el.innerHTML = '<p class="lead">まだMixレンダリング結果がありません。Mixタブでレンダリングすると、ここに処理内容を保持します。</p>';
+    el.innerHTML = '<p class="lead">まだ仕上げの結果がありません。「仕上げる」を押すと、ここに処理内容を残します。</p>';
     return;
   }
   const vocalTrim = `${info.vocalTrimDb >= 0 ? '+' : ''}${Number(info.vocalTrimDb || 0).toFixed(1)}dB`;
@@ -1591,7 +1591,7 @@ function renderLatestProcessSummary() {
       <div>最新レンダリング: ${info.label || 'Mix'}</div>
       <div>時刻: ${renderedAt}${info.sourceScreen ? ` / 起点: ${info.sourceScreen}` : ''}</div>
       <div>最終音量: Vocal ${vocalTrim}${info.hasHarmony ? ` / Harmony ${harmonyTrim}` : ''}</div>
-      <div>※ 一瞬だけ表示されていた進捗内容は、Mixタブの処理チェーンと同じ系統の情報です。ここでは最新結果を残します。</div>
+      <div>※ 一瞬だけ表示されていた進捗内容は、「仕上げ」の処理チェーンと同じ系統の情報です。ここでは最新結果を残します。</div>
     </div>
     <div class="process-group">
       <h3>Vocal処理チェーン</h3>
@@ -1840,12 +1840,12 @@ function drawAudioBufferWave(canvas, buffer, color) {
 // (以前はタブ自体をdisabledにしていたが、「タブが存在しない」ように見える
 // という指摘を受け、常にタップ可能にして中で案内する方式に変更した)。
 function screenReadiness(name) {
-  if (name === 'analysis' && !state.vocalAnalysis) return '先にUploadタブでVocal/Instrumentalをアップロードし、「解析する」を実行してください。';
-  if (name === 'mix' && !state.chain) return '先にAnalysisタブで解析を完了してください。';
-  if (name === 'fx' && !state.mixedBuffer) return '先にMixタブで「このチェーンをレンダリング」を実行してください。';
+  if (name === 'analysis' && !state.vocalAnalysis) return '先に「音源」でボーカルとオケを入れて「解析する」を押してください。';
+  if (name === 'mix' && !state.chain) return '先に「音源」で解析を完了してください。';
+  if (name === 'fx' && !state.mixedBuffer) return '先に「仕上げ」で「仕上げる」を押してください。';
   if ((name === 'preview' || name === 'export') && !getLatestSongBuffer() && typeof vmLatestSongPendingMessage === 'function' && vmLatestSongPendingMessage()) return vmLatestSongPendingMessage();
-  if (name === 'preview' && !getLatestSongBuffer()) return 'まだ何もレンダリングされていません。先にMixタブで「このチェーンをレンダリング」を実行してください(レンダリング後、自動的にこのPreviewタブでBefore/Afterの再生比較ができるようになります)。';
-  if (name === 'export' && !getLatestSongBuffer()) return 'まだ何もレンダリングされていません。先にMixタブでレンダリングしてください。';
+  if (name === 'preview' && !getLatestSongBuffer()) return 'まだ何も仕上げていません。先に「仕上げ」で「仕上げる」を押してください(押したあと、ここで元の音と仕上げ後を聴きくらべられます)。';
+  if (name === 'export' && !getLatestSongBuffer()) return 'まだ何もレンダリングされていません。先に「仕上げ」で「仕上げる」を押してください。';
   return null;
 }
 
@@ -2568,7 +2568,7 @@ document.getElementById('btnAnalyze').addEventListener('click', async () => {
       clipNotice.style.display = 'block';
       clipNotice.innerHTML = `⚠ 録音時に波形が潰れている箇所(クリップ)を${clipInfo.runs.length}箇所検出しました` +
         `(全体の${clipPercent.toFixed(2)}%)。大きな声の部分が「ガビガビ」歪んで聴こえる原因になります。` +
-        `<br>Uploadタブの「クリップ修復」をONにすると軽減できます` +
+        `<br>「音源と設定」の「クリップ修復」をONにすると軽減できます` +
         `(録音時に失われた音は原理的に完全復元できないため、あくまで軽減です)。` +
         `<br>可能であれば、録音時の入力音量を下げて録り直すのが最も確実です。`;
     } else {
@@ -3410,7 +3410,7 @@ document.getElementById('btnAnalyzeReference').addEventListener('click', async (
   if (btnAnalyzeRef.dataset.busy === '1' || state.referenceBusy ||
       state.isRendering || state.isAnalyzing || state.isExporting || state.meterBusy || state.activeLoads > 0) return;
   if (!state.referenceBuffer) { statusEl.textContent = '先にリファレンス音源をアップロードしてください'; statusEl.className = 'status-line error'; return; }
-  if (!current) { statusEl.textContent = '先にMixタブでレンダリングしてください'; statusEl.className = 'status-line error'; return; }
+  if (!current) { statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください'; statusEl.className = 'status-line error'; return; }
 
   const generation = ++state.referenceAnalysisGeneration;
   const refRevision = state.referenceRevision;
@@ -3500,7 +3500,7 @@ document.getElementById('btnAnalyzeReference').addEventListener('click', async (
 
     document.getElementById('btnApplyReference').disabled = false;
     const advice = Math.abs(vocalAdjustDb) > 1.5
-      ? `分析完了。ボーカルを${vocalAdjustDb > 0 ? '大きく' : '小さく'}すると近づきます(Previewタブの最終音量調整で${vocalAdjustDb.toFixed(1)}dB程度)`
+      ? `分析完了。ボーカルを${vocalAdjustDb > 0 ? '大きく' : '小さく'}すると近づきます(「聴きくらべ」の最終音量調整で${vocalAdjustDb.toFixed(1)}dB程度)`
       : '分析完了。ボーカルと伴奏の音量バランスはリファレンスに近い状態です';
     statusEl.textContent = advice;
     statusEl.className = 'status-line';
@@ -3639,7 +3639,7 @@ function drawFxRegionWave() {
   if (!buf) {
     ctx.fillStyle = 'rgba(240,223,224,0.35)';
     ctx.font = '11px JetBrains Mono, monospace';
-    ctx.fillText('先にMixタブでレンダリングすると波形が表示されます', 10, h / 2);
+    ctx.fillText('先に「仕上げる」を押すと波形が表示されます', 10, h / 2);
     return;
   }
   const duration = buf.duration;
@@ -3883,12 +3883,12 @@ document.getElementById('btnRenderFx').addEventListener('click', withRenderGuard
     targetAtStart !== document.getElementById('fxTarget').value;
 
   try {
-    if (!state.vocalBuffer || !state.mixedBuffer) throw new Error('先にMixタブでレンダリングしてください');
+    if (!state.vocalBuffer || !state.mixedBuffer) throw new Error('先に「仕上げ」で「仕上げる」を押してください');
     const sr = state.vocalBuffer.sampleRate;
     const target = targetAtStart;
 
     if (target === 'harmony') {
-      if (!state.harmonyOnlyBuffer) throw new Error('先にMixタブでハモリを含めてレンダリングしてください');
+      if (!state.harmonyOnlyBuffer) throw new Error('先にハモリを入れて「仕上げる」を押してください');
       await taskProgressUpdate('fx', 25, 'HarmonyにFXを適用中');
       state.harmonyOnlyFxBuffer = await runVMStage('FX', 'Harmony FX', () => renderFx(state.harmonyOnlyBuffer, sr, fxRenderStale, 'fx-harmony'));
     } else {
@@ -3992,14 +3992,14 @@ const STEM_REVIEW_DISPLAY = { statusId: 'stemReviewStatus', timeId: 'stemReviewT
 document.getElementById('btnPlayVocalOnly').addEventListener('click', () => {
   const buf = getBestVocalSide();
   const statusEl = document.getElementById('stemReviewStatus');
-  if (!buf || buf === state.vocalBuffer) { statusEl.textContent = '先にMixタブでレンダリングしてください'; return; }
+  if (!buf || buf === state.vocalBuffer) { statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください'; return; }
   vmStemReviewHoldsInstCopy = false;
   state.stemReviewCurrentBuffer = buf; state.stemReviewCurrentLabel = 'Vocal単体を再生中(FX適用後・Harmony/伴奏は含まない)';
   playFrom(buf, 0, STEM_REVIEW_DISPLAY, state.stemReviewCurrentLabel);
 });
 document.getElementById('btnPlayHarmonyOnlyFx').addEventListener('click', () => {
   const statusEl = document.getElementById('stemReviewStatus');
-  if (!state.harmonyOnlyBuffer) { statusEl.textContent = '先にMixタブでハモリを含めてレンダリングしてください'; return; }
+  if (!state.harmonyOnlyBuffer) { statusEl.textContent = '先にハモリを入れて「仕上げる」を押してください'; return; }
   const buf = state.harmonyOnlyFxBuffer || state.harmonyOnlyBuffer;
   vmStemReviewHoldsInstCopy = false;
   state.stemReviewCurrentBuffer = buf; state.stemReviewCurrentLabel = 'Harmony単体を再生中(馴染ませ処理(+FX)後・Vocal/伴奏は含まない)';
@@ -4643,7 +4643,7 @@ function stopPreviewTimer() {
 // 波形タップでシーク: タップ位置(横方向の割合)を秒に変換し、その位置から再生する。
 document.getElementById('waveWrapper').addEventListener('click', (evt) => {
   const buf = currentBufferForMode();
-  if (!buf) { document.getElementById('previewStatus').textContent = '先にMixタブでレンダリングしてください'; return; }
+  if (!buf) { document.getElementById('previewStatus').textContent = '先に「仕上げ」で「仕上げる」を押してください'; return; }
   const rect = evt.currentTarget.getBoundingClientRect();
   const fraction = Math.min(1, Math.max(0, (evt.clientX - rect.left) / rect.width));
   const seekSec = fraction * buf.duration;
@@ -4734,7 +4734,7 @@ document.getElementById('btnBefore').addEventListener('click', async () => {
   const statusEl = document.getElementById('previewStatus');
   if (!state.beforeBuffer) {
     if (!getLatestSongBuffer()) {
-      statusEl.textContent = '先にMixタブでレンダリングしてください';
+      statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください';
       return;
     }
     try {
@@ -4751,7 +4751,7 @@ document.getElementById('btnBefore').addEventListener('click', async () => {
   statusEl.textContent = 'Before(無加工でただ重ねただけ)';
 });
 document.getElementById('btnAfter').addEventListener('click', () => {
-  if (!getLatestSongBuffer()) { document.getElementById('previewStatus').textContent = vmLatestSongPendingMessage() || '先にMixタブでレンダリングしてください'; return; }
+  if (!getLatestSongBuffer()) { document.getElementById('previewStatus').textContent = vmLatestSongPendingMessage() || '先に「仕上げ」で「仕上げる」を押してください'; return; }
   switchPreviewMode('after');
 });
 document.getElementById('btnPlay').addEventListener('click', () => {
@@ -4821,7 +4821,7 @@ document.getElementById('btnComputeSpectrum').addEventListener('click', async ()
 
     statusEl.textContent = afterVocalAtStart
       ? 'Vocal単体の比較(横軸:周波数[対数] / 縦軸:平均音量[dB])'
-      : '元のVocalのみ表示中。Mixタブでレンダリングすると処理後と比較できます';
+      : '元のVocalのみ表示中。「仕上げる」を押すと処理後と比較できます';
     statusEl.className = 'status-line';
   } catch (e) {
     if (e && e.code === 'VM_REFERENCE_ANALYSIS_CANCELLED') {
@@ -4847,7 +4847,7 @@ document.getElementById('btnComputeSpectrum').addEventListener('click', async ()
 document.getElementById('btnRerenderVolume').addEventListener('click', withRenderGuard(['btnRerenderVolume'], async () => {
   const statusEl = document.getElementById('finalVolumeStatus');
   if (!state.vocalBuffer || !vmHasVolumeSource()) {
-    statusEl.textContent = '先にMixタブでレンダリングしてください'; statusEl.className = 'status-line error'; return;
+    statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください'; statusEl.className = 'status-line error'; return;
   }
 
   const sourceRevisionAtStart = state.sourceRevision;
@@ -5051,7 +5051,7 @@ document.getElementById('btnMeasureLufs').addEventListener('click', async () => 
   const btn = document.getElementById('btnMeasureLufs');
   const generation = ++vmLufsMeterGeneration;
   const buf = getLatestSongBuffer() || state.vocalBuffer;
-  if (!buf) { statusEl.textContent = '先にMixタブでレンダリングしてください'; return; }
+  if (!buf) { statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください'; return; }
 
   const meterCancelled = () =>
     generation !== vmLufsMeterGeneration ||
@@ -5646,7 +5646,7 @@ document.getElementById('btnExportMaster').addEventListener('click', () => withE
     targetSrAtStart !== parseInt(document.getElementById('exportSampleRate').value, 10);
 
   if (!state.vocalBuffer || (!state.mixedBuffer && !state.finalBuffer)) {
-    statusEl.textContent = '先にMixタブでレンダリングしてください'; statusEl.className = 'status-line error'; return;
+    statusEl.textContent = '先に「仕上げ」で「仕上げる」を押してください'; statusEl.className = 'status-line error'; return;
   }
   statusEl.textContent = bitDepthAtStart === 16
     ? '書き出し準備中: 16bit選択中（Fire Lit用Premasterは24bit推奨）。選択値は変更せず16bitで続行します。'

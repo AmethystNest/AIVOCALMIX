@@ -752,7 +752,7 @@ function validateAudioBufferInvariant(buf, label) {
 }
 function assertCurrentMixForOutput() {
   if (!mixResultIsCurrent()) {
-    throw new Error('現在の設定に対するMIXが未レンダリングです。Mixタブで再レンダリングしてください');
+    throw new Error('現在の設定に対するMIXが未レンダリングです。「仕上げ」でもう一度「仕上げる」を押してください');
   }
   validateAudioBufferInvariant(state.mixedSongBuffer || (state.mixedSongDropped ? getLatestSongBuffer() : null), 'MIX結果');
 }

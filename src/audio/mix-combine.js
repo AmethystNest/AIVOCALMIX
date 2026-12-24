@@ -40,7 +40,7 @@ function gatedRmsDb(samples, sr, frameMs) {
    合計音量を考慮していなかったため、ハモリを重ねるとさらに大きくなっていた。
    ここでは「Vocal+Harmonyの合計」と伴奏を比べ、常に目標値ぴったりへ合わせる。
    これでどのプリセットの組み合わせでも一貫したバランスになる
-   (手動での微調整はPreviewタブの最終音量調整で従来通り行える)。 */
+   (手動での微調整は「聴きくらべ」の最終音量調整で従来通り行える)。 */
 
 function gatedRmsDbFromAudioBuffer(buffer, sr, frameMs) {
   if (!buffer) return -Infinity;
