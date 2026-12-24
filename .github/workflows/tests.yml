@@ -98,6 +98,8 @@ jobs:
         run: node tests/split-mix-browser.cjs
       - name: Split Mix with the app's own chain (byte-identical to the usual Mix)
         run: node tests/app-chain-split-browser.cjs
+      - name: Mix chain in its decided order (split = usual; prints change from the previous order)
+        run: node tests/mix-order-browser.cjs
       - name: Split Harmony render (byte-identical to the usual Harmony)
         run: node tests/split-harmony-browser.cjs
       - name: Segmented export (byte-identical to the usual export)

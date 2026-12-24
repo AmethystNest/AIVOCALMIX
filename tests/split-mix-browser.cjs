@@ -167,8 +167,12 @@ const baseUrl = process.env.VM_SMOKE_BASE_URL || 'http://127.0.0.1:8765/';
       catch (e) { code = e && e.code; }
       out.mismatch = { code };
       if (code !== 'VM_SPLIT_MIX_MISMATCH') out.fails.push({ test: 'short run-up not caught', code });
-      // renderMixVocal starts over on the usual path.
-      const ref = await usual(L, R, sr, fresh(chain));
+      // renderMixVocal starts over on the usual path (the Mix's own,
+      // chain-ordered one since D500, src/render/mix-ordered.js).
+      seeded();
+      let ref;
+      try { ref = await vmRenderMixVocalOrdered(L, R, sr, fresh(chain), {}); }
+      finally { Math.random = realRandom; }
       seeded();
       globalThis.VM_FORCE_SPLIT_MIX = { segmentSec: 2, prerollSec: 0.003, retryPrerollSec: [], checkSec: 0.25 };
       let fb;
