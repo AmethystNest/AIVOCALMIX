@@ -52,6 +52,7 @@ function inst() {
   page.on('pageerror', (e) => errors.push(e.message));
   try {
     await page.goto(baseUrl);
+    await page.locator('.tab-btn[data-screen="upload"]').click();
     await page.locator('#fileVocal').setInputFiles({ name: 'vocal.wav', mimeType: 'audio/wav', buffer: wav(noisyVocal()) });
     await page.locator('#fileInst').setInputFiles({ name: 'inst.wav', mimeType: 'audio/wav', buffer: wav(inst()) });
     await page.waitForFunction(() => !document.querySelector('#btnAnalyze').disabled, null, { timeout: 60000 });
