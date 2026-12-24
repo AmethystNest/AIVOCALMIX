@@ -74,6 +74,15 @@ jobs:
         run: node tests/smoke.cjs
       - name: Source replacement
         run: node tests/source-replacement-browser.cjs
+      - name: Home start panel (loads through Upload, starts Analyze; saves screenshots)
+        run: node tests/home-start-browser.cjs
+      - name: Keep Home screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-start-${{ matrix.browser }}
+          path: test-output/home-start-*.png
+          if-no-files-found: ignore
       - name: Loudness and true peak reference
         run: node tests/loudness-reference-regression.cjs
       - name: Reference matching v2 evaluation

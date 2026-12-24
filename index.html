@@ -92,17 +92,35 @@
 
   <section class="screen active" data-screen="home">
     <div class="hero">
-      <div class="eyebrow">歌ってみたMIX / QUALITY EDITION</div>
-      <h2>ボーカルを解析し、<br/>必要な処理だけを選んで馴染ませる。</h2>
+      <div class="eyebrow">NEW MIX</div>
       <div class="hero-detail">
         <div class="hero-detail-copy">
-          <p>固定プリセットではなく、音源解析の結果(明るさ・歯擦音・ダイナミクス・伴奏とのマスキング)から
-          「なぜその処理が必要か」を判断してMIXを組み立てます。すべてブラウザ内のWeb Audio APIで
-          実際に処理します(サーバー送信なし)。</p>
+          <h2 class="home-title"><span>音源を</span><span>入れて</span><span>ください</span></h2>
         </div>
         <div class="hero-character-slot" aria-hidden="true">
           <img class="hero-character" src="./assets/home-mascot-d472.png" alt="">
         </div>
+      </div>
+      <!-- D496: Home starts the work directly; each slot loads into the same Upload input. -->
+      <div class="home-start" id="homeStart">
+        <label class="home-slot" data-target="fileVocal">
+          <input type="file" class="home-slot-input" aria-label="ボーカル音源を選ぶ">
+          <svg class="home-slot-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="home-slot-plus" d="M12 5v14M5 12h14"/><path class="home-slot-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span class="home-slot-text"><span class="home-slot-name">ボーカル</span><span class="home-slot-sub" data-default="WAVがおすすめ">WAVがおすすめ</span></span>
+        </label>
+        <label class="home-slot" data-target="fileInst">
+          <input type="file" class="home-slot-input" aria-label="オケ音源を選ぶ">
+          <svg class="home-slot-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="home-slot-plus" d="M12 5v14M5 12h14"/><path class="home-slot-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span class="home-slot-text"><span class="home-slot-name">オケ</span><span class="home-slot-sub" data-default="伴奏の音源">伴奏の音源</span></span>
+        </label>
+        <label class="home-slot" data-target="fileHarmony">
+          <input type="file" class="home-slot-input" aria-label="ハモリ音源を選ぶ">
+          <svg class="home-slot-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="home-slot-plus" d="M12 5v14M5 12h14"/><path class="home-slot-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          <span class="home-slot-text"><span class="home-slot-name">ハモリ<span class="home-slot-opt">任意</span></span><span class="home-slot-sub" data-default="あれば重ねて調整">あれば重ねて調整</span></span>
+        </label>
+        <button class="primary home-analyze" id="btnHomeAnalyze" disabled>解析する</button>
+        <div class="status-line home-status" id="homeStatus" role="status" aria-live="polite"></div>
+        <p class="home-local-note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>音はこの端末の中だけで処理します</p>
       </div>
       <canvas id="scope"></canvas>
     </div>
@@ -2088,6 +2106,8 @@ function enableTab(name) {
 
 /* --- Upload --- */
 
+// D496: each Upload input's loader, so the Home start panel can feed the same path.
+const VM_INPUT_LOADERS = {};
 function setupDrop(dropId, inputId, labelId, waveId, onLoaded, sourceKind, needsMono = true) {
   const drop = document.getElementById(dropId);
   const input = document.getElementById(inputId);
@@ -2216,6 +2236,8 @@ function setupDrop(dropId, inputId, labelId, waveId, onLoaded, sourceKind, needs
     }
   }
 
+  VM_INPUT_LOADERS[inputId] = loadSelectedFile;
+
   drop.addEventListener('click', (event) => {
     // Native file-input clicks bubble to the card; do not reopen the picker.
     if (event.target === input) return;
@@ -2275,6 +2297,61 @@ setupDrop('dropHarmony', 'fileHarmony', 'dropHarmonyLabel', 'waveHarmony', (buf)
   syncFinalHarmonyVolumeSliderDisplay();
   checkHarmonyReady();
 }, 'harmony', false);
+
+// D496: Home start panel. Each slot has its own file input (a real tap opens the
+// picker on iPhone) and hands the file to the Upload input's loader, so loading,
+// checks and memory guards stay the Upload path's. Slot text, loaded/disabled
+// state, the status line and the Analyze button mirror the Upload screen.
+(function vmSetupHomeStart() {
+  const root = document.getElementById('homeStart');
+  if (!root) return;
+  const drops = { fileVocal: ['dropVocal', 'dropVocalLabel'], fileInst: ['dropInst', 'dropInstLabel'], fileHarmony: ['dropHarmony', 'dropHarmonyLabel'] };
+  root.querySelectorAll('.home-slot').forEach((slot) => {
+    const target = slot.dataset.target;
+    const input = slot.querySelector('.home-slot-input');
+    const sub = slot.querySelector('.home-slot-sub');
+    const uploadInput = document.getElementById(target);
+    const drop = document.getElementById(drops[target][0]);
+    const label = document.getElementById(drops[target][1]);
+    if (!input || !sub || !uploadInput || !drop || !label) return;
+    const labelDefault = label.textContent;
+    input.addEventListener('click', (event) => { if (uploadInput.disabled) event.preventDefault(); });
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      try { input.value = ''; } catch (_) {}
+      if (file && !uploadInput.disabled && VM_INPUT_LOADERS[target]) VM_INPUT_LOADERS[target](file);
+    });
+    const sync = () => {
+      const text = label.textContent;
+      sub.textContent = text === labelDefault ? sub.dataset.default : text;
+      slot.classList.toggle('loaded', drop.classList.contains('loaded'));
+      slot.classList.toggle('disabled', !!uploadInput.disabled);
+      input.disabled = !!uploadInput.disabled;
+    };
+    new MutationObserver(sync).observe(label, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(sync).observe(drop, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(sync).observe(uploadInput, { attributes: true, attributeFilter: ['disabled'] });
+    sync();
+  });
+  const uploadStatus = document.getElementById('uploadStatus');
+  const homeStatus = document.getElementById('homeStatus');
+  if (uploadStatus && homeStatus) {
+    const syncStatus = () => {
+      homeStatus.textContent = uploadStatus.textContent;
+      homeStatus.className = 'home-status ' + uploadStatus.className;
+    };
+    new MutationObserver(syncStatus).observe(uploadStatus, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    syncStatus();
+  }
+  const analyze = document.getElementById('btnAnalyze');
+  const homeAnalyze = document.getElementById('btnHomeAnalyze');
+  if (analyze && homeAnalyze) {
+    const syncAnalyze = () => { homeAnalyze.disabled = !!analyze.disabled; };
+    new MutationObserver(syncAnalyze).observe(analyze, { attributes: true, attributeFilter: ['disabled'] });
+    syncAnalyze();
+    homeAnalyze.addEventListener('click', () => { if (!analyze.disabled) analyze.click(); });
+  }
+})();
 
 /* --- Analysis --- */
 function meterHtml(label, value, warn) {
