@@ -25,7 +25,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles/app.css?v=v107n-d506-tempo-delay">
+<link rel="stylesheet" href="./styles/app.css?v=v107o-d507-section-space">
 
 
 <!-- v80-D5 STATE STABILITY CONTRACT
@@ -41,13 +41,13 @@
   Rejected outer leaf/vine ornament must not be reintroduced.
   UI-only revisions must not alter DSP code paths.
 -->
-<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107n-d506-tempo-delay">
+<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107o-d507-section-space">
 
 
-<script src="./src/ui/hard-reset.js?v=v107n-d506-tempo-delay"></script>
+<script src="./src/ui/hard-reset.js?v=v107o-d507-section-space"></script>
 
 
-<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107n-d506-tempo-delay">
+<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107o-d507-section-space">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AIVOCALMIX">
 <meta property="og:url" content="https://AmethystNest.github.io/AIVOCALMIX/">
@@ -244,6 +244,16 @@
         <span class="sub">通常のブレスはそのまま残し、目立って大きい(-20dBFS超)ブレスだけ控えめに軽減</span>
       </div>
       <div class="fx-row">
+        <label for="vocalSectionStyle">場面ごとの効き方</label>
+        <select id="vocalSectionStyle">
+          <option value="off" selected>しない</option>
+          <option value="light">控えめ</option>
+          <option value="standard">標準</option>
+          <option value="strong">強め</option>
+        </select>
+        <span class="sub">伴奏が厚い所(サビらしい所)は歌を少し前に出し、リバーブとディレイの返りも多めに。薄い所(Aメロ・落ちサビらしい所)は近く、乾いた音に。伴奏の音量からの推定で、曲の構成を読み取るものではありません</span>
+      </div>
+      <div class="fx-row" hidden>
         <label>セクション別自動バランス</label>
         <input type="checkbox" id="vocalSectionBalance">
         <span class="sub">伴奏が密な区間(サビらしい箇所)でボーカルを少し前に、薄い区間(Aメロらしい箇所)で抑える。
@@ -881,45 +891,46 @@
 </div>
 </div>
 
-<script src="./src/navigation-guard.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/audio/wav-codec.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/audio/render-memory-preflight.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/analysis/spectrum-core.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/analysis/vocal-analysis.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/analysis/tempo.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/dsp/sample-dsp.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/audio/loudness.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/audio/sample-peak.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/audio/hq-resampler.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/audio/true-peak.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/dsp/cooperative-dsp.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/dsp/app-convolver.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/dsp/tempo-delay.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/dsp/plosive.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/dsp/inplace-preprocess.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/harmony/harmony-analysis.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/dsp/dc-block.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/render/vocal-render.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/render/split-mix.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/render/mix-ordered.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/render/harmony-render.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/render/split-harmony.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/export/youtube-master.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/export/premaster.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/export/segmented-export.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/render/split-assembly.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/render/lean-copies.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/decision/mix-decision.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/reference/reference-match-v2.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/reference/reference-correction.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/audio/upload-decode.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/audio/audio-session.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/app/core-state.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/ui/progress.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/audio/mix-combine.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/analysis/buffer-spectrum.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/export/device-save.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/render/fx-render.js?v=v107n-d506-tempo-delay"></script>
+<script src="./src/navigation-guard.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/wav-codec.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/render-memory-preflight.js?v=v107o-d507-section-space"></script>
+<script src="./src/analysis/spectrum-core.js?v=v107o-d507-section-space"></script>
+<script src="./src/analysis/vocal-analysis.js?v=v107o-d507-section-space"></script>
+<script src="./src/analysis/tempo.js?v=v107o-d507-section-space"></script>
+<script src="./src/dsp/sample-dsp.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/loudness.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/sample-peak.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/hq-resampler.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/true-peak.js?v=v107o-d507-section-space"></script>
+<script src="./src/dsp/cooperative-dsp.js?v=v107o-d507-section-space"></script>
+<script src="./src/dsp/app-convolver.js?v=v107o-d507-section-space"></script>
+<script src="./src/dsp/section-space.js?v=v107o-d507-section-space"></script>
+<script src="./src/dsp/tempo-delay.js?v=v107o-d507-section-space"></script>
+<script src="./src/dsp/plosive.js?v=v107o-d507-section-space"></script>
+<script src="./src/dsp/inplace-preprocess.js?v=v107o-d507-section-space"></script>
+<script src="./src/harmony/harmony-analysis.js?v=v107o-d507-section-space"></script>
+<script src="./src/dsp/dc-block.js?v=v107o-d507-section-space"></script>
+<script src="./src/render/vocal-render.js?v=v107o-d507-section-space"></script>
+<script src="./src/render/split-mix.js?v=v107o-d507-section-space"></script>
+<script src="./src/render/mix-ordered.js?v=v107o-d507-section-space"></script>
+<script src="./src/render/harmony-render.js?v=v107o-d507-section-space"></script>
+<script src="./src/render/split-harmony.js?v=v107o-d507-section-space"></script>
+<script src="./src/export/youtube-master.js?v=v107o-d507-section-space"></script>
+<script src="./src/export/premaster.js?v=v107o-d507-section-space"></script>
+<script src="./src/export/segmented-export.js?v=v107o-d507-section-space"></script>
+<script src="./src/render/split-assembly.js?v=v107o-d507-section-space"></script>
+<script src="./src/render/lean-copies.js?v=v107o-d507-section-space"></script>
+<script src="./src/decision/mix-decision.js?v=v107o-d507-section-space"></script>
+<script src="./src/reference/reference-match-v2.js?v=v107o-d507-section-space"></script>
+<script src="./src/reference/reference-correction.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/upload-decode.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/audio-session.js?v=v107o-d507-section-space"></script>
+<script src="./src/app/core-state.js?v=v107o-d507-section-space"></script>
+<script src="./src/ui/progress.js?v=v107o-d507-section-space"></script>
+<script src="./src/audio/mix-combine.js?v=v107o-d507-section-space"></script>
+<script src="./src/analysis/buffer-spectrum.js?v=v107o-d507-section-space"></script>
+<script src="./src/export/device-save.js?v=v107o-d507-section-space"></script>
+<script src="./src/render/fx-render.js?v=v107o-d507-section-space"></script>
 <script id="app-script">
 /* BUILD 2026-retsu-vocalmix-v80-D6-error-boundary */
 /* =========================================================
@@ -2476,7 +2487,9 @@ function formatStepParams(step) {
     case 'expander':
       parts.push(`Threshold ${p.thresholdDb.toFixed(0)}dB`, `Ratio ${p.ratio.toFixed(1)}:1`, `Attack ${p.attackMs}ms`, `Release ${p.releaseMs}ms`); break;
     case 'tempoDelay':
-      parts.push(`${p.bpm} BPM`, `${({ '1/8': '8分', '1/8d': '付点8分', '1/4': '4分' })[p.note]} ${p.timeMs.toFixed(0)}ms`, `Feedback ${p.feedback}`, `Mix ${(p.mix * 100).toFixed(0)}%`, `歌の間 -${p.duckDb}dB`); break;
+      parts.push(`${p.bpm} BPM`, `${({ '1/8': '8分', '1/8d': '付点8分', '1/4': '4分' })[p.note]} ${p.timeMs.toFixed(0)}ms`, `Feedback ${p.feedback}`, `Mix ${(p.mix * 100).toFixed(0)}%`, `歌の間 -${p.duckDb}dB`);
+      if (p.sectionWet) parts.push(`場面で返り±${Math.round(p.sectionWet.amount * 100)}%`);
+      break;
     case 'plosiveRepair':
       parts.push(`強さ ${({ light: '弱め', standard: '標準', strong: '強め' })[p.mode] || p.mode}`, '吹かれの所だけ低域を下げる'); break;
     case 'breathControl':
@@ -2494,7 +2507,9 @@ function formatStepParams(step) {
     case 'dynamicEQ':
       parts.push(`Freq ${Math.round(p.freqHz)}Hz`, `Q ${p.q}`, `最大カット ${p.maxCutDb}dB`); break;
     case 'reverb':
-      parts.push(`Mix ${(p.mix * 100).toFixed(0)}%(Room60/Plate40)`, `Decay ${p.decay.toFixed(2)}s`, `Predelay ${Math.round(p.predelayMs)}ms`, '濁り除去EQ付き'); break;
+      parts.push(`Mix ${(p.mix * 100).toFixed(0)}%(Room60/Plate40)`, `Decay ${p.decay.toFixed(2)}s`, `Predelay ${Math.round(p.predelayMs)}ms`, '濁り除去EQ付き');
+      if (p.sectionWet) parts.push(`場面で返り±${Math.round(p.sectionWet.amount * 100)}%`);
+      break;
     case 'shortDelay':
       parts.push(`Time ${p.timeMs}ms`, `Feedback ${(p.feedback * 100).toFixed(0)}%`, `Mix ${(p.mix * 100).toFixed(0)}%`); break;
     case 'thickenDelay':
@@ -2573,6 +2588,13 @@ document.getElementById('btnAnalyze').addEventListener('click', async () => {
     })
   );
 
+  // D507: 場面ごとの効き方のための区間推定(6秒ごとの伴奏のエネルギー)。
+  try {
+    state.sectionTargets = vmSectionWindowTargets(state.instSamples, sr, 6);
+  } catch (sectionErr) {
+    console.warn('[Analyze: sections]', sectionErr);
+    state.sectionTargets = null;
+  }
   // D506: 伴奏からテンポを推定(テンポに合わせたディレイ用)。失敗しても解析は続ける。
   try {
     state.tempo = await runVMStage('Analyze', 'テンポ推定', () => vmEstimateTempo(state.instSamples, sr));
@@ -2915,7 +2937,8 @@ function updateMixChainDisplay() {
   const presetKey = document.getElementById('mixPreset').value;
   const distanceKey = document.getElementById('vocalDistance').value;
   const airEnhanceOn = document.getElementById('vocalAirEnhance').checked;
-  const sectionBalanceOn = document.getElementById('vocalSectionBalance').checked;
+  const sectionStyle = (document.getElementById('vocalSectionStyle') || {}).value || 'off';
+  const sectionBalanceOn = sectionStyle !== 'off';
   const breathControlOn = document.getElementById('vocalBreathControl').checked;
   const duckingOn = document.getElementById('vocalDucking').checked;
   const multibandOn = document.getElementById('vocalMultiband').checked;
@@ -2929,7 +2952,7 @@ function updateMixChainDisplay() {
     MIX_PRESETS[presetKey].desc + (distanceKey !== 'natural' ? ' / ' + DISTANCE_PRESETS[distanceKey].desc : '') +
     (airEnhanceOn ? ' / 透明感(Air)を追加' : '') +
     (breathControlOn ? ' / ブレス自動処理を追加' : '') +
-    (sectionBalanceOn ? ' / セクション別自動バランスを追加' : '') +
+    (sectionBalanceOn ? ' / 場面ごとの効き方(' + ({ light: '控えめ', standard: '標準', strong: '強め' })[sectionStyle] + ')' : '') +
     (duckingOn ? ' / ダッキングを常時有効化' : '') +
     (multibandOn ? ' / マルチバンドコンプレッション' : '') +
     (parallelCompOn ? ' / パラレルコンプレッション' : '') +
@@ -2943,6 +2966,11 @@ function updateMixChainDisplay() {
   const plosiveEl = document.getElementById('vocalPlosive');
   const rules = Object.assign({}, getMixRulesForPreset(presetKey, distanceKey, airEnhanceOn, sectionBalanceOn, breathControlOn, duckingOn, multibandOn, parallelCompOn, recordingSourceOn, reverbAutoOn, thickenDelayOn, reverbTailGateOn, clipRepairOn),
     { plosiveRepair: { mode: plosiveEl ? plosiveEl.value : 'standard' }, tempoDelay: vmTempoDelaySetting() });
+  if (sectionBalanceOn) {
+    // D507: 強さごとの量。標準は従来の+1.5/-0.5dB。
+    const strength = { light: { boostDb: 1.0, cutDb: -0.5, space: 0.15 }, standard: { boostDb: 1.5, cutDb: -0.5, space: 0.3 }, strong: { boostDb: 2.5, cutDb: -1.5, space: 0.5 } }[sectionStyle] || {};
+    rules.sectionBalance = Object.assign({}, rules.sectionBalance, strength, state.sectionTargets ? { targets: state.sectionTargets } : {});
+  }
   // 効果が重なる組み合わせを選んだ場合、getMixRulesForPresetが自動で
   // 釣り合いを取った上で、その内容を_adjustmentsに記録している。
   // 何が起きたのかユーザーに見えるよう、Upload/Mix両タブに表示する。
@@ -3017,6 +3045,7 @@ updateInstrumentalProcessDisplay();
 /* D47: 初期表示同期はHARMONY_PRESETS初期化後に実行する。 */
 document.getElementById('vocalAirEnhance').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalSectionBalance').addEventListener('change', updateMixChainDisplay);
+document.getElementById('vocalSectionStyle').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalBreathControl').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalDucking').addEventListener('change', updateMixChainDisplay);
 document.getElementById('vocalMultiband').addEventListener('change', updateMixChainDisplay);
@@ -3040,7 +3069,7 @@ const VM_DEFAULT_UI_SETTINGS = Object.freeze({
   vocalAirEnhance:false, vocalBreathControl:false, vocalSectionBalance:false, vocalDucking:false,
   vocalMultiband:false, vocalParallelComp:false, vocalRecordingSource:false, vocalReverbAuto:true,
   vocalThickenDelay:false, vocalReverbTailGate:false, vocalClipRepair:false, vocalPlosive:'standard',
-  vocalTempoDelay:'off', vocalTempoDelayAmount:'standard', vocalTempoSource:'auto', fxDelaySync:'manual',
+  vocalTempoDelay:'off', vocalTempoDelayAmount:'standard', vocalTempoSource:'auto', fxDelaySync:'manual', vocalSectionStyle:'off',
   harmonyPreset:'natural', instTreatment:'natural',
   fxTarget:'vocal', fxReverbMix:'0.2', fxReverbDecay:'1.2', fxReverbType:'plate',
   fxDoublerOn:false, fxDoublerDepth:'0.4', fxDriveOn:false, fxDriveAmount:'0.12', fxDriveCharacter:'asymmetric'
@@ -4440,7 +4469,7 @@ updateUploadPresetDetail();
 const VM_MIX_INVALIDATE_IDS = Object.freeze([
   'mixPreset','vocalDistance','vocalAirEnhance','vocalSectionBalance','vocalBreathControl','vocalDucking',
   'vocalMultiband','vocalParallelComp','vocalRecordingSource','vocalReverbAuto','vocalThickenDelay',
-  'vocalReverbTailGate','vocalClipRepair','vocalPlosive','vocalTempoDelay','vocalTempoDelayAmount','vocalTempoSource','vocalTempoBpm','instTreatment'
+  'vocalReverbTailGate','vocalClipRepair','vocalPlosive','vocalTempoDelay','vocalTempoDelayAmount','vocalTempoSource','vocalTempoBpm','vocalSectionStyle','instTreatment'
 ]);
 for (const id of VM_MIX_INVALIDATE_IDS) {
   const el=document.getElementById(id);
@@ -5988,7 +6017,7 @@ const VM_PREFS_KEY='aivocalmix.v80.uiPrefs.v1';
 const VM_PREF_IDS=Object.freeze([
   'mixPreset','vocalDistance','vocalAirEnhance','vocalBreathControl','vocalSectionBalance',
   'vocalDucking','vocalMultiband','vocalParallelComp','vocalRecordingSource','vocalReverbAuto',
-  'vocalThickenDelay','vocalReverbTailGate','vocalClipRepair','vocalPlosive','vocalTempoDelay','vocalTempoDelayAmount','vocalTempoSource','vocalTempoBpm','harmonyPreset','instTreatment',
+  'vocalThickenDelay','vocalReverbTailGate','vocalClipRepair','vocalPlosive','vocalTempoDelay','vocalTempoDelayAmount','vocalTempoSource','vocalTempoBpm','vocalSectionStyle','harmonyPreset','instTreatment',
   'fxTarget','fxReverbMix','fxReverbDecay','fxReverbType','fxDelayTime','fxDelayFeedback','fxDelayMix',
   'fxDoublerOn','fxDoublerDepth','fxDriveOn','fxDriveAmount','fxDriveCharacter',
   'refMatchAmount','exportBitDepth','exportSampleRate','exportFinishMode'
@@ -6054,6 +6083,15 @@ function vmSavePrefsNow() {
   for(const id of VM_PREF_IDS){ const el=document.getElementById(id); if(el){ el.addEventListener('change',vmSavePrefsSoon,{passive:true}); el.addEventListener('input',vmSavePrefsSoon,{passive:true}); } }
 })();
 if (typeof vmUpdateTempoInfo === 'function') vmUpdateTempoInfo(); // D506: 手入力欄の表示を復元した設定に合わせる
+// D507: 以前の「セクション別自動バランス」ONの保存設定は「場面ごとの効き方: 標準」として引き継ぐ。
+(function vmMigrateSectionStyle() {
+  const prefs = vmReadPrefs();
+  const sel = document.getElementById('vocalSectionStyle');
+  if (sel && !Object.prototype.hasOwnProperty.call(prefs, 'vocalSectionStyle') && prefs.vocalSectionBalance === true) {
+    sel.value = 'standard';
+    if (typeof updateMixChainDisplay === 'function') updateMixChainDisplay();
+  }
+})();
 
 // BUILD 2026-retsu-vocalmix-v80-D12-prefs-stable
 renderHistoryList(); // 初期プレースホルダー表示
@@ -6078,23 +6116,23 @@ setInterval(() => {
 }, 1000);
 </script>
 
-<script src="./src/pwa/lifecycle.js?v=v107n-d506-tempo-delay"></script>
-<script src="./src/pwa/install-prompt.js?v=v107n-d506-tempo-delay"></script>
+<script src="./src/pwa/lifecycle.js?v=v107o-d507-section-space"></script>
+<script src="./src/pwa/install-prompt.js?v=v107o-d507-section-space"></script>
 
 
 
-<script src="./src/audio/context-lifecycle.js?v=v107n-d506-tempo-delay"></script>
+<script src="./src/audio/context-lifecycle.js?v=v107o-d507-section-space"></script>
 
 
 
-<script src="./src/ui/page-lifecycle.js?v=v107n-d506-tempo-delay"></script>
+<script src="./src/ui/page-lifecycle.js?v=v107o-d507-section-space"></script>
 
-<script src="./src/ui/viewport-keyboard.js?v=v107n-d506-tempo-delay"></script>
+<script src="./src/ui/viewport-keyboard.js?v=v107o-d507-section-space"></script>
 
-<script src="./src/pwa/mobile-resilience.js?v=v107n-d506-tempo-delay"></script>
+<script src="./src/pwa/mobile-resilience.js?v=v107o-d507-section-space"></script>
 
 
-<script src="./src/audio/export-memory-preflight.js?v=v107n-d506-tempo-delay"></script>
+<script src="./src/audio/export-memory-preflight.js?v=v107o-d507-section-space"></script>
 
 </body>
 </html>

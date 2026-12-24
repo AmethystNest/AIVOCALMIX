@@ -11,7 +11,7 @@ let audioCtx = VMAudioContextCtor ? new VMAudioContextCtor() : null;
 const state = {
   vocalBuffer: null, instBuffer: null, harmonyBuffer: null,
   vocalSamples: null, instSamples: null, harmonySamples: null,
-  vocalAnalysis: null, rel: null, tempo: null, chain: null,
+  vocalAnalysis: null, rel: null, tempo: null, sectionTargets: null, chain: null,
   chainRules: null, // 現在選択中の設定から組み立てたルール(音量目標値の参照用)
   mixedBuffer: null,        // MIXタブでレンダリングした結果(ボーカルのみ、AudioBuffer)
   mixedBufferPreTrim: null, // ↑の音量最終補正をかける"前"の状態(Previewでの音量再調整を高速化するために保持)
@@ -178,7 +178,7 @@ function clearVMOperation() {
 // 失敗途中のAudioBufferがstateに残ると、Preview/Exportが「半分だけ新しい状態」を参照する。
 // 重い処理はトランザクションとして扱い、失敗時は直前の正常状態へ戻す。
 const VM_DERIVED_KEYS = [
-  'vocalAnalysis','rel','tempo','chain','chainRules','mixedBuffer','mixedBufferPreTrim',
+  'vocalAnalysis','rel','tempo','sectionTargets','chain','chainRules','mixedBuffer','mixedBufferPreTrim',
   'finalBuffer','finalBufferPreTrim','harmonyOnlyBuffer','harmonyOnlyFxBuffer',
   'harmonyProcessedPreTrim','mixedSongBuffer','fxSongBuffer','beforeBuffer',
   'referenceMatch','referenceMatchedBuffer','referenceCorrection','stemReviewCurrentBuffer','stemReviewCurrentLabel',
@@ -318,6 +318,7 @@ function invalidateForSourceChange(kind) {
     state.vocalAnalysis = null;
     state.rel = null;
     state.tempo = null;
+    state.sectionTargets = null;
     state.chain = null;
     state.chainRules = null;
     state._harmonyComputed = null;

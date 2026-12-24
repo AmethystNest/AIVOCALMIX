@@ -256,10 +256,20 @@ async function vmMixReverbImpulse(sr, p) {
 }
 
 // dry * dryGain + reverb, written into the next render's source buffer.
-async function vmApplyMixReverb(before, target, impulse, dryGain) {
+// wet (optional, D507): a reader whose next() gives the return's multiplier
+// for each frame in order (section-aware space, src/dsp/section-space.js).
+async function vmApplyMixReverb(before, target, impulse, dryGain, wet) {
   const inL = before.getChannelData(0), inR = before.getChannelData(1);
   const outL = target.getChannelData(0), outR = target.getChannelData(1);
   await vmAppConvolveStereoBlocks(inL, inR, [impulse], 0, (q, base, wetL, wetR, count) => {
+    if (wet) {
+      for (let i = 0; i < count; i++) {
+        const k = wet.next();
+        outL[base + i] = Math.fround(inL[base + i] * dryGain) + wetL[i] * k;
+        outR[base + i] = Math.fround(inR[base + i] * dryGain) + wetR[i] * k;
+      }
+      return;
+    }
     for (let i = 0; i < count; i++) {
       outL[base + i] = Math.fround(inL[base + i] * dryGain) + wetL[i];
       outR[base + i] = Math.fround(inR[base + i] * dryGain) + wetR[i];

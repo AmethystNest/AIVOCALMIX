@@ -8,7 +8,7 @@
 // delay lines, RBJ Audio EQ Cookbook biquads, a peak envelope follower for
 // the ducking.
 //
-// params: { timeMs, feedback, mix, duckDb, hpHz, lpHz }
+// params: { timeMs, feedback, mix, duckDb, hpHz, lpHz, sectionWet? }
 
 // Amounts (mix, feedback) are set by the decision (src/decision/mix-decision.js).
 
@@ -41,6 +41,8 @@ async function vmTempoDelayInPlace(left, right, sr, params) {
   // Ducking: fully down above -30 dBFS of the voice's envelope, none below
   // -40 dBFS (levels after the Mix's level staging, about -20 dBFS active).
   const lo = Math.pow(10, -40 / 20), hi = Math.pow(10, -30 / 20);
+  // Section-aware return (D507), when the decision attached one.
+  const wet = typeof vmSectionWetReader === 'function' ? vmSectionWetReader(params.sectionWet, sr) : null;
   let env = 0, idx = 0;
   const stereo = right !== left;
   for (let i = 0; i < n; i++) {
@@ -54,7 +56,7 @@ async function vmTempoDelayInPlace(left, right, sr, params) {
     bufB[idx] = fb * outA;
     if (++idx === D) idx = 0;
     const k = env <= lo ? 0 : env >= hi ? 1 : (env - lo) / (hi - lo);
-    const g = mix * (1 - duck * k);
+    const g = mix * (1 - duck * k) * (wet ? wet.next() : 1);
     left[i] = l + g * outA;
     if (stereo) right[i] = r + g * outB;
     if ((i & 262143) === 262143 && typeof yieldToBrowser === 'function') await yieldToBrowser();

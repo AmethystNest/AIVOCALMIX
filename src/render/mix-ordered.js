@@ -195,7 +195,8 @@ async function vmRenderMixVocalOrdered(vocalL, vocalR, sr, chain, opts) {
     if (step.name === 'reverb' && globalThis.VM_BROWSER_REVERB !== true) {
       await flush();
       const impulse = await vmMixReverbImpulse(sr, step.params);
-      await vmApplyMixReverb(out, out, impulse, 1 - step.params.mix * 0.5);
+      const wet = typeof vmSectionWetReader === 'function' ? vmSectionWetReader(step.params.sectionWet, sr) : null;
+      await vmApplyMixReverb(out, out, impulse, 1 - step.params.mix * 0.5, wet);
       sourceFrames = total;
       region = total;
       continue;

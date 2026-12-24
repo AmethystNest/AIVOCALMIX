@@ -693,7 +693,20 @@ function decideChain(analysis, rel, rules) {
   // v71: 個別の安全上限だけでなく、複数処理が同時に積み重なった時の総量も監視する。
   // 例: dark判定のEQ + 透明感EQ + マイク補正Presence + Exciter が同時に走るケース。
   const safeSteps = applySafetyCaps(steps);
-  return optimizeProcessingBudget(safeSteps, analysis, rel);
+  const out = optimizeProcessingBudget(safeSteps, analysis, rel);
+  // D507: 場面ごとの効き方。セクション推定(伴奏のエネルギー)があれば、
+  // リバーブとテンポディレイの返りも、密な区間で多め・薄い区間で少なめにする。
+  const sb = r.sectionBalance;
+  if (sb && sb.enabled && Array.isArray(sb.targets) && sb.targets.length && sb.space > 0) {
+    const sectionWet = { windowSec: sb.windowSec || 6, targets: sb.targets, amount: sb.space };
+    for (const st of out) {
+      if (st.name === 'reverb' || st.name === 'tempoDelay') {
+        st.params = Object.assign({}, st.params, { sectionWet });
+        st.reason = (st.reason || '') + `(場面ごとに返りを±${Math.round(sb.space * 100)}%)`;
+      }
+    }
+  }
+  return out;
 }
 
 // 処理量の安全上限。「処理した方が数値上は良くなる場合でも、聴感上不自然になる
