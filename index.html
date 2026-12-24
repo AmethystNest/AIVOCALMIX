@@ -25,7 +25,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles/app.css?v=v107k-d503-weighted-balance">
+<link rel="stylesheet" href="./styles/app.css?v=v107l-d504-three-steps">
 
 
 <!-- v80-D5 STATE STABILITY CONTRACT
@@ -41,13 +41,13 @@
   Rejected outer leaf/vine ornament must not be reintroduced.
   UI-only revisions must not alter DSP code paths.
 -->
-<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107k-d503-weighted-balance">
+<link rel="stylesheet" href="./styles/patches-d4-d42.css?v=v107l-d504-three-steps">
 
 
-<script src="./src/ui/hard-reset.js?v=v107k-d503-weighted-balance"></script>
+<script src="./src/ui/hard-reset.js?v=v107l-d504-three-steps"></script>
 
 
-<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107k-d503-weighted-balance">
+<link rel="stylesheet" href="./styles/patches-d46-d439.css?v=v107l-d504-three-steps">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AIVOCALMIX">
 <meta property="og:url" content="https://AmethystNest.github.io/AIVOCALMIX/">
@@ -79,14 +79,21 @@
     (このバナーが見えない場合は古いファイルを開いています。最新のダウンロードカードを開き直してください)
   </div>
 
-  <nav class="tabs">
-    <button class="tab-btn active" data-screen="home"><span class="num">00</span>Home</button>
-    <button class="tab-btn" data-screen="upload"><span class="num">01</span>Upload</button>
-    <button class="tab-btn" data-screen="analysis"><span class="num">02</span>Analysis</button>
-    <button class="tab-btn" data-screen="mix"><span class="num">03</span>Mix</button>
-    <button class="tab-btn" data-screen="preview"><span class="num">04</span>Preview</button>
-    <button class="tab-btn" data-screen="fx"><span class="num">05</span>FX</button>
-    <button class="tab-btn" data-screen="export"><span class="num">06</span>Export</button>
+  <!-- D504: three steps (音源 / 仕上げ / 書き出し); the row under them shows the
+       screens of the current step only. Every screen keeps its own section. -->
+  <nav class="steps" aria-label="手順">
+    <button class="step-btn" data-step="source"><span class="step-num">1</span><span class="step-name">音源</span></button>
+    <button class="step-btn" data-step="finish"><span class="step-num">2</span><span class="step-name">仕上げ</span></button>
+    <button class="step-btn" data-step="export"><span class="step-num">3</span><span class="step-name">書き出し</span></button>
+  </nav>
+  <nav class="tabs" aria-label="この手順の画面">
+    <button class="tab-btn active" data-screen="home" data-step="source">はじめる</button>
+    <button class="tab-btn" data-screen="upload" data-step="source">音源と設定</button>
+    <button class="tab-btn" data-screen="analysis" data-step="source">この録音について</button>
+    <button class="tab-btn" data-screen="mix" data-step="finish">仕上げ</button>
+    <button class="tab-btn" data-screen="preview" data-step="finish">聴きくらべ</button>
+    <button class="tab-btn" data-screen="fx" data-step="finish">響き・FX</button>
+    <button class="tab-btn" data-screen="export" data-step="export">書き出し</button>
   </nav>
   <div id="screenNotice" class="caveat" style="display:none; margin-bottom:16px;"></div>
 
@@ -350,9 +357,9 @@
 
   <section class="screen" data-screen="mix">
     <div class="panel mix-render-panel">
-      <h2>MIXレンダリング</h2>
-      <p class="lead">Vocal・Harmony(ある場合)・Instrumentalをまとめて処理します。</p>
-      <button class="primary" id="btnRenderMix">Vocal+Harmony+InstrumentalをまとめてMIXレンダリング</button>
+      <h2>仕上げ</h2>
+      <p class="lead">ボーカル・ハモリ(ある場合)・オケをまとめて仕上げます。</p>
+      <button class="primary" id="btnRenderMix">仕上げる</button>
       <div class="mix-activity" id="mixActivity" aria-hidden="true">
         <span>レンダリング処理中</span><i></i><i></i><i></i>
       </div>
@@ -366,6 +373,7 @@
         <div class="task-progress-track"><div class="task-progress-fill" id="mixProgressFill"></div></div>
       </div>
       <div class="completion-banner" id="mixCompletionBanner"></div>
+      <button class="secondary step-next" id="btnToExportStep" hidden>書き出しへ進む</button>
     </div>
 
     <div class="mix-tools-label">
@@ -837,42 +845,42 @@
 </div>
 </div>
 
-<script src="./src/navigation-guard.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/audio/wav-codec.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/audio/render-memory-preflight.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/analysis/spectrum-core.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/analysis/vocal-analysis.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/dsp/sample-dsp.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/audio/loudness.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/audio/sample-peak.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/audio/hq-resampler.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/audio/true-peak.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/dsp/cooperative-dsp.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/dsp/app-convolver.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/dsp/inplace-preprocess.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/harmony/harmony-analysis.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/dsp/dc-block.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/render/vocal-render.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/render/split-mix.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/render/mix-ordered.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/render/harmony-render.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/render/split-harmony.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/export/youtube-master.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/export/premaster.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/export/segmented-export.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/render/split-assembly.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/render/lean-copies.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/decision/mix-decision.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/reference/reference-match-v2.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/reference/reference-correction.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/audio/upload-decode.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/audio/audio-session.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/app/core-state.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/ui/progress.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/audio/mix-combine.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/analysis/buffer-spectrum.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/export/device-save.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/render/fx-render.js?v=v107k-d503-weighted-balance"></script>
+<script src="./src/navigation-guard.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/wav-codec.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/render-memory-preflight.js?v=v107l-d504-three-steps"></script>
+<script src="./src/analysis/spectrum-core.js?v=v107l-d504-three-steps"></script>
+<script src="./src/analysis/vocal-analysis.js?v=v107l-d504-three-steps"></script>
+<script src="./src/dsp/sample-dsp.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/loudness.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/sample-peak.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/hq-resampler.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/true-peak.js?v=v107l-d504-three-steps"></script>
+<script src="./src/dsp/cooperative-dsp.js?v=v107l-d504-three-steps"></script>
+<script src="./src/dsp/app-convolver.js?v=v107l-d504-three-steps"></script>
+<script src="./src/dsp/inplace-preprocess.js?v=v107l-d504-three-steps"></script>
+<script src="./src/harmony/harmony-analysis.js?v=v107l-d504-three-steps"></script>
+<script src="./src/dsp/dc-block.js?v=v107l-d504-three-steps"></script>
+<script src="./src/render/vocal-render.js?v=v107l-d504-three-steps"></script>
+<script src="./src/render/split-mix.js?v=v107l-d504-three-steps"></script>
+<script src="./src/render/mix-ordered.js?v=v107l-d504-three-steps"></script>
+<script src="./src/render/harmony-render.js?v=v107l-d504-three-steps"></script>
+<script src="./src/render/split-harmony.js?v=v107l-d504-three-steps"></script>
+<script src="./src/export/youtube-master.js?v=v107l-d504-three-steps"></script>
+<script src="./src/export/premaster.js?v=v107l-d504-three-steps"></script>
+<script src="./src/export/segmented-export.js?v=v107l-d504-three-steps"></script>
+<script src="./src/render/split-assembly.js?v=v107l-d504-three-steps"></script>
+<script src="./src/render/lean-copies.js?v=v107l-d504-three-steps"></script>
+<script src="./src/decision/mix-decision.js?v=v107l-d504-three-steps"></script>
+<script src="./src/reference/reference-match-v2.js?v=v107l-d504-three-steps"></script>
+<script src="./src/reference/reference-correction.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/upload-decode.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/audio-session.js?v=v107l-d504-three-steps"></script>
+<script src="./src/app/core-state.js?v=v107l-d504-three-steps"></script>
+<script src="./src/ui/progress.js?v=v107l-d504-three-steps"></script>
+<script src="./src/audio/mix-combine.js?v=v107l-d504-three-steps"></script>
+<script src="./src/analysis/buffer-spectrum.js?v=v107l-d504-three-steps"></script>
+<script src="./src/export/device-save.js?v=v107l-d504-three-steps"></script>
+<script src="./src/render/fx-render.js?v=v107l-d504-three-steps"></script>
 <script id="app-script">
 /* BUILD 2026-retsu-vocalmix-v80-D6-error-boundary */
 /* =========================================================
@@ -1896,6 +1904,7 @@ function showScreen(name) {
   document.body.dataset.screen = name;
   document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('active', el.dataset.screen === name));
   document.querySelectorAll('.tab-btn').forEach((el) => el.classList.toggle('active', el.dataset.screen === name));
+  if (typeof vmSyncStepNav === 'function') vmSyncStepNav(name);
 
   // Remove helper class after the one-shot entrance completes.
   if (enteredScreen) {
@@ -1949,6 +1958,54 @@ function showScreen(name) {
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => showScreen(btn.dataset.screen));
 });
+
+// D504: the three steps. A step opens the screen last shown in it (or its
+// first useful one); the sub-tab row shows only the current step's screens
+// and hides itself when the step has a single screen. A step reads done
+// once its result exists (analysis for 音源, a rendered Mix for 仕上げ).
+const VM_STEP_SCREENS = { source: ['home', 'upload', 'analysis'], finish: ['mix', 'preview', 'fx'], export: ['export'] };
+const vmLastScreenOfStep = {};
+function vmStepOfScreen(name) {
+  for (const [step, screens] of Object.entries(VM_STEP_SCREENS)) if (screens.includes(name)) return step;
+  return 'source';
+}
+function vmSyncStepNav(name) {
+  const step = vmStepOfScreen(name);
+  vmLastScreenOfStep[step] = name;
+  const done = {
+    source: !!(state.vocalAnalysis && state.rel),
+    finish: !!state.mixedBuffer,
+    export: false,
+  };
+  document.querySelectorAll('.step-btn').forEach((b) => {
+    const s = b.dataset.step;
+    b.classList.toggle('active', s === step);
+    b.classList.toggle('done', !!done[s] && s !== step);
+    if (s === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+  });
+  const tabs = document.querySelector('nav.tabs');
+  let shown = 0;
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    const inStep = b.dataset.step === step;
+    b.classList.toggle('in-step', inStep);
+    if (inStep) shown++;
+  });
+  if (tabs) tabs.classList.toggle('single', shown < 2);
+  const next = document.getElementById('btnToExportStep');
+  if (next) next.hidden = !done.finish;
+}
+vmSyncStepNav('home');
+document.getElementById('btnToExportStep')?.addEventListener('click', () => showScreen('export'));
+// Opened from the step bar (src/navigation-guard.js handles the click).
+window.vmOpenStep = function vmOpenStep(step) {
+  if (!VM_STEP_SCREENS[step]) return;
+  let target = vmLastScreenOfStep[step];
+  if (!target) {
+    if (step === 'source') target = state.vocalBuffer ? 'upload' : 'home';
+    else target = VM_STEP_SCREENS[step][0];
+  }
+  showScreen(target);
+};
 function enableTab(name) {
   // 以前はここでdisabled=falseにしていたが、タブは常にタップ可能な仕様に変更したため
   // 現在は何もしない(呼び出し箇所は残しているが無害)。
@@ -5910,23 +5967,23 @@ setInterval(() => {
 }, 1000);
 </script>
 
-<script src="./src/pwa/lifecycle.js?v=v107k-d503-weighted-balance"></script>
-<script src="./src/pwa/install-prompt.js?v=v107k-d503-weighted-balance"></script>
+<script src="./src/pwa/lifecycle.js?v=v107l-d504-three-steps"></script>
+<script src="./src/pwa/install-prompt.js?v=v107l-d504-three-steps"></script>
 
 
 
-<script src="./src/audio/context-lifecycle.js?v=v107k-d503-weighted-balance"></script>
+<script src="./src/audio/context-lifecycle.js?v=v107l-d504-three-steps"></script>
 
 
 
-<script src="./src/ui/page-lifecycle.js?v=v107k-d503-weighted-balance"></script>
+<script src="./src/ui/page-lifecycle.js?v=v107l-d504-three-steps"></script>
 
-<script src="./src/ui/viewport-keyboard.js?v=v107k-d503-weighted-balance"></script>
+<script src="./src/ui/viewport-keyboard.js?v=v107l-d504-three-steps"></script>
 
-<script src="./src/pwa/mobile-resilience.js?v=v107k-d503-weighted-balance"></script>
+<script src="./src/pwa/mobile-resilience.js?v=v107l-d504-three-steps"></script>
 
 
-<script src="./src/audio/export-memory-preflight.js?v=v107k-d503-weighted-balance"></script>
+<script src="./src/audio/export-memory-preflight.js?v=v107l-d504-three-steps"></script>
 
 </body>
 </html>

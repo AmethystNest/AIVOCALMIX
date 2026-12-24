@@ -8,6 +8,7 @@
 // instrumental shorter than the vocal, ducking, section balance and the
 // "push" treatment. Prints how much longer the segmented export took.
 const path = require('path');
+const { openScreen } = require('./ui-nav.cjs');
 const fs = require('fs');
 const crypto = require('crypto');
 const { chromium, webkit } = require('playwright');
@@ -71,7 +72,7 @@ async function runProject(browser, label, inputs, treatment) {
     await page.waitForFunction(() => !document.querySelector('#btnAnalyze').disabled, null, { timeout: 60000 });
     await page.locator('#btnAnalyze').click();
     await page.waitForFunction(() => document.body.dataset.screen === 'analysis' && !state.isAnalyzing, null, { timeout: 180000 });
-    await page.locator('.tab-btn[data-screen="mix"]').click();
+    await openScreen(page, 'mix');
     await page.locator('#btnRenderMix').click();
     await page.waitForFunction(() => !document.querySelector('#btnDownloadMix').disabled && !state.isRendering, null, { timeout: 180000 });
 
@@ -89,7 +90,7 @@ async function runProject(browser, label, inputs, treatment) {
         instSeconds: +(state.instBuffer.length / state.instBuffer.sampleRate).toFixed(2),
       };
     }, treatment);
-    await page.locator('.tab-btn[data-screen="export"]').click();
+    await openScreen(page, 'export');
 
     const download = async (button, forced) => {
       await page.evaluate((f) => { globalThis.VM_FORCE_SEGMENTED_EXPORT = f; }, forced);

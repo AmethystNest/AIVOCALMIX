@@ -1,4 +1,5 @@
 const path = require('path');
+const { openScreen } = require('./ui-nav.cjs');
 let playwright;
 try { playwright = require('playwright'); }
 catch (_) { playwright = require(path.join(process.env.APPDATA, 'npm', 'node_modules', 'playwright')); }
@@ -85,10 +86,10 @@ function pcm16WavSamples(output) {
     await page.goto(baseUrl);
     console.log('initial', await page.title(), 'screens', await page.locator('.tab-btn').count());
     for (const screen of ['upload', 'analysis', 'mix', 'preview', 'fx', 'export', 'home']) {
-      await page.locator(`.tab-btn[data-screen="${screen}"]`).click();
+      await openScreen(page, screen);
       console.log('navigation', screen, await page.locator('body').getAttribute('data-screen'));
     }
-    await page.locator('.tab-btn[data-screen="upload"]').click();
+    await openScreen(page, 'upload');
     await page.locator('#fileVocal').setInputFiles({ name: 'vocal.wav', mimeType: 'audio/wav', buffer: wav(440) });
     await page.locator('#fileInst').setInputFiles({ name: 'inst.wav', mimeType: 'audio/wav', buffer: wav(220) });
     await page.waitForFunction(() => !document.querySelector('#btnAnalyze').disabled, null, { timeout: 30000 });
@@ -96,7 +97,7 @@ function pcm16WavSamples(output) {
     await page.locator('#btnAnalyze').click();
     await page.waitForFunction(() => document.body.dataset.screen === 'analysis', null, { timeout: 120000 });
     console.log('analyzed');
-    await page.locator('.tab-btn[data-screen="mix"]').click();
+    await openScreen(page, 'mix');
     await page.locator('#btnRenderMix').click();
     await page.waitForFunction(() => !document.querySelector('#btnDownloadMix').disabled, null, { timeout: 120000 });
     console.log('mix rendered');
@@ -110,11 +111,11 @@ function pcm16WavSamples(output) {
           Array.from(buffer.getChannelData(ch)))
       };
     });
-    await page.locator('.tab-btn[data-screen="preview"]').click();
+    await openScreen(page, 'preview');
     await page.locator('#btnPlay').click();
     console.log('preview clicked');
     await page.locator('#btnStop').click();
-    await page.locator('.tab-btn[data-screen="export"]').click();
+    await openScreen(page, 'export');
     // Avoid conflating the waveform comparison with the separate resampler
     // regression: use the actual rendered Preview buffer sample rate.
     await page.locator('#exportSampleRate').selectOption(String(previewReference.sampleRate));
@@ -173,7 +174,7 @@ function pcm16WavSamples(output) {
       assert.ok(resampledPeak > 0.01 && resampledPeak < 1, 'Resampled WAV is silent or clipped');
       console.log('44.1 kHz resample', actualFrames, 'frames, peak', resampledPeak.toFixed(4));
       // Exercise the real FX button and ensure its rendered result reaches Export.
-      await page.locator('.tab-btn[data-screen="fx"]').click();
+      await openScreen(page, 'fx');
       await page.locator('details').filter({ has: page.locator('#fxReverbMix') }).locator('summary').click();
       await page.locator('#fxReverbMix').fill('0.65');
       await page.locator('#fxReverbMix').dispatchEvent('change');
@@ -196,7 +197,7 @@ function pcm16WavSamples(output) {
         baselineEnergy += original ** 2;
       }
       assert.ok(fxDifference / baselineEnergy > 0.00001, 'FX did not change the rendered waveform');
-      await page.locator('.tab-btn[data-screen="export"]').click();
+      await openScreen(page, 'export');
       await page.locator('#exportSampleRate').selectOption(String(fxReference.sampleRate));
       const fxDownload = page.waitForEvent('download', { timeout: 60000 });
       await page.locator('#btnExport').click();
@@ -285,7 +286,7 @@ function pcm16WavSamples(output) {
       console.log('Fire Lit FX 44.1 kHz decoded true peak', (20 * Math.log10(premasterTruePeak)).toFixed(3), 'dBTP');
       // Changing an FX parameter must invalidate the rendered FX so Preview
       // cannot silently keep playing an obsolete version of the mix.
-      await page.locator('.tab-btn[data-screen="fx"]').click();
+      await openScreen(page, 'fx');
       await page.locator('#fxReverbMix').fill('0.15');
       await page.locator('#fxReverbMix').dispatchEvent('change');
       const invalidated = await page.evaluate(() => ({

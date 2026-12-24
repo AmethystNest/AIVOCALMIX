@@ -1938,3 +1938,64 @@ body[data-screen="home"] .hero h2{
   stroke-linecap:round;
   stroke-linejoin:round;
 }
+
+/* D504: three steps (音源 / 仕上げ / 書き出し) above the current step's screens. */
+nav.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+nav.steps .step-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid rgb(199 166 255 / 30%);
+  border-radius: 6px;
+  background: transparent;
+  color: #B8A9D8;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+nav.steps .step-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+nav.steps .step-btn.done { background: rgb(199 166 255 / 10%); border-color: transparent; }
+nav.steps .step-btn.done .step-num::after { content: ' \2713'; }
+nav.steps .step-btn.active {
+  background: #C7A6FF;
+  border-color: #C7A6FF;
+  color: #140A33;
+  font-weight: 700;
+}
+nav.steps .step-btn:focus-visible { outline: 2px solid #E3D4FF; outline-offset: 2px; }
+nav.tabs .tab-btn:not(.in-step) { display: none; }
+nav.tabs.single { display: none; }
+nav.tabs .tab-btn { flex: 1 1 0; }
+.step-next { margin-top: 12px; width: 100%; }
+
+/* D504 on phones: the three steps sit in the bottom bar (thumb reach); the
+   current step's screens are a compact row at the top. */
+@media (max-width: 700px) {
+  nav.steps {
+    position: fixed; z-index: 100; left: 0; right: 0; bottom: 0;
+    height: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom));
+    margin: 0; padding: 7px 8px env(safe-area-inset-bottom);
+    border-top: 1px solid rgb(202 174 255 / 30%);
+    background: rgb(6 4 24 / 94%);
+    backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2);
+    box-shadow: 0 -10px 35px rgb(0 0 0 / 34%);
+  }
+  nav.steps .step-btn { min-height: 56px; justify-content: center; }
+  nav.tabs {
+    position: static; height: auto; margin: 0 0 12px; padding: 3px;
+    border: 1px solid rgb(202 174 255 / 26%); border-radius: 8px;
+    box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+    overflow: visible;
+  }
+  nav.tabs button { flex: 1 1 0; min-width: 0; height: 44px; font-size: 12px; }
+  nav.tabs.single { display: none; }
+}
