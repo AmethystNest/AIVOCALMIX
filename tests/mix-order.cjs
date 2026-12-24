@@ -110,7 +110,7 @@ const chain = () => [
   const split = await run(true);
 
   const expected = ['inputLevel', /* dcBlock, highpass: app filters, not logged */ 'expander', /* peakingEq: app */ 'dynamicEQ',
-    'compressor', /* gain: app */ 'graph:exciter+peakingEq', 'sibilanceAwareExciter', 'reverb', 'graph:stereoWiden+outputLevel+limiter'];
+    'compressor', /* gain: app */ 'graph:exciter+peakingEq', 'sibilanceAwareExciter', 'reverb', /* stereoWiden, outputLevel: app */ 'graph:limiter'];
   assert.deepEqual(usual.log, expected, 'usual path order');
   assert.deepEqual(split.log, expected, 'split path order');
   assert.ok(!usual.log.some((x) => x.startsWith('graph:') && /compressor|deEsser/.test(x)), 'compressor runs once (app only)');
@@ -133,8 +133,8 @@ const chain = () => [
   assert.deepEqual(JSON.parse(JSON.stringify(plan)), [
     'app:inputLevel+dcBlock+highpass+expander+peakingEq+dynamicEQ+compressor+gain',
     'graph:exciter+peakingEq',
-    'app:sibilanceAwareExciter+reverb',
-    'graph:stereoWiden+outputLevel+limiter',
+    'app:sibilanceAwareExciter+reverb+stereoWiden+outputLevel',
+    'graph:limiter',
   ]);
 
   // A precision compressor that fails falls back to the graph's version.

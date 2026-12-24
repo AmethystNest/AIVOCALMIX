@@ -126,6 +126,11 @@ async function runCase(browser, name, inputs) {
     // two-stage DynamicsCompressorNode with its automatic make-up gain), so a
     // chain with one comes out quieter now; the Mix's final vocal level step
     // sets the level against the instrumental afterwards either way.
+    // The thickening delay and the widener now run in the app: against the
+    // browser's DelayNode / M-S gains only rounding may differ.
+    if (c.label === 'hand graph only' && c.vsPrevious.maxDiffDb != null && c.vsPrevious.maxDiffDb > -80) {
+      fails.push({ case: c.label, test: 'app thicken/widen differ from the browser graph', ...c.vsPrevious });
+    }
     const hasComp = c.chain.includes('compressor');
     if (!hasComp && Math.abs(c.level.ordered.rmsDb - c.level.previous.rmsDb) > 3) fails.push({ case: c.label, test: 'level moved more than 3 dB', level: c.level });
   }

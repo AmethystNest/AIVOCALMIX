@@ -17,7 +17,10 @@
 //   graph step runs in the app with the browser's formulas (dc-block.js);
 // - a gain that does not follow a graph step is multiplied in the app (the
 //   same float32 product as a GainNode);
-// - the reverb runs in the app convolver, as before;
+// - the reverb runs in the app convolver, as before; the thickening delay
+//   and the stereo widener run in the app too (their browser versions do not
+//   give the same samples when a render starts part-way, so the split Mix
+//   could not match with them);
 // - consecutive graph steps render together in one OfflineAudioContext
 //   (one part); a sample step or the reverb ends the part.
 // The compressor and the de-esser run once, in the app; only if the precision
@@ -35,6 +38,37 @@
 
 const VM_ORDERED_SAMPLE_STEPS = new Set(['inputLevel', 'gainRider', 'expander', 'clickReduction', 'breathControl', 'dynamicEQ', 'reverbTailGate', 'clipRepair', 'sibilanceAwareExciter', 'noiseReduction']);
 const VM_ORDERED_IGNORED_STEPS = new Set(['ducking', 'sectionBalance']); // applied to the instrumental / at the final combine
+// Graph steps the app runs itself here: the browser renders them differently
+// when a render starts part-way through the song (the split Mix's seams then
+// never matched with them in the chain, measured in Chromium), and they are
+// simple enough to run exactly as written (see vmOrderedThickenInPlace and
+// vmOrderedWidenInPlace).
+const VM_ORDERED_APP_GRAPH_STEPS = new Set(['thickenDelay', 'stereoWiden']);
+
+// thickenDelay: each channel plus `mix` times itself delayed by timeLMs /
+// timeRMs, the delay read between samples by linear interpolation, as the
+// browser's DelayNode does. Written from the end backwards, in place.
+function vmOrderedThickenInPlace(L, R, sr, p) {
+  for (const [x, ms] of [[L, p.timeLMs], [R, p.timeRMs]]) {
+    const d = Math.max(0, ms / 1000 * sr), i0 = Math.floor(d), frac = d - i0;
+    const mix = Math.fround(p.mix);
+    for (let n = x.length - 1; n >= 0; n--) {
+      const a = n - i0 >= 0 ? x[n - i0] : 0, b = n - i0 - 1 >= 0 ? x[n - i0 - 1] : 0;
+      x[n] = x[n] + mix * ((1 - frac) * a + frac * b);
+    }
+  }
+}
+
+// stereoWiden: Mid = (L + R) / 2, Side = (L - R) / 2 * (1 + width),
+// L' = Mid + Side, R' = Mid - Side (the graph's own M/S gains).
+function vmOrderedWidenInPlace(L, R, p) {
+  const k = 1 + p.width;
+  for (let i = 0; i < L.length; i++) {
+    const mid = 0.5 * L[i] + 0.5 * R[i], side = (0.5 * L[i] - 0.5 * R[i]) * k;
+    L[i] = mid + side;
+    R[i] = mid - side;
+  }
+}
 
 function vmOrderedAppFilterAllowed(sr, step) {
   if (globalThis.VM_BROWSER_DC_BLOCK === true) return false;
@@ -55,7 +89,7 @@ function vmOrderedMixPlan(chain, sr) {
   };
   for (const step of chain || []) {
     if (!step || VM_ORDERED_IGNORED_STEPS.has(step.name)) continue;
-    if (VM_ORDERED_SAMPLE_STEPS.has(step.name) || step.name === 'compressor' || step.name === 'deEsser') { flush(); app(step); continue; }
+    if (VM_ORDERED_SAMPLE_STEPS.has(step.name) || VM_ORDERED_APP_GRAPH_STEPS.has(step.name) || step.name === 'compressor' || step.name === 'deEsser') { flush(); app(step); continue; }
     if (step.name === 'reverb' && globalThis.VM_BROWSER_REVERB !== true) { flush(); app(step); continue; }
     if (!pending.length && (vmOrderedAppFilterAllowed(sr, step) || step.name === 'gain' || step.name === 'outputLevel')) { app(step); continue; }
     pending.push(step);
@@ -148,6 +182,15 @@ async function vmRenderMixVocalOrdered(vocalL, vocalR, sr, chain, opts) {
       if (!applied.has(step)) pending.push(step); // precision version failed: the graph's version
       continue;
     }
+    if (VM_ORDERED_APP_GRAPH_STEPS.has(step.name)) {
+      await flush();
+      const L = out.getChannelData(0), R = out.getChannelData(1);
+      if (step.name === 'thickenDelay') vmOrderedThickenInPlace(L, R, sr, step.params);
+      else vmOrderedWidenInPlace(L, R, step.params);
+      sourceFrames = total;
+      region = total;
+      continue;
+    }
     if (step.name === 'reverb' && globalThis.VM_BROWSER_REVERB !== true) {
       await flush();
       const impulse = await vmMixReverbImpulse(sr, step.params);
@@ -183,5 +226,5 @@ async function vmRenderMixVocalOrdered(vocalL, vocalR, sr, chain, opts) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { VM_ORDERED_SAMPLE_STEPS, VM_ORDERED_IGNORED_STEPS, vmOrderedMixPlan, vmRenderMixVocalOrdered };
+  module.exports = { VM_ORDERED_SAMPLE_STEPS, VM_ORDERED_IGNORED_STEPS, VM_ORDERED_APP_GRAPH_STEPS, vmOrderedMixPlan, vmRenderMixVocalOrdered, vmOrderedThickenInPlace, vmOrderedWidenInPlace };
 }
