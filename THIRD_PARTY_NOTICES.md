@@ -25,3 +25,5 @@ The fonts are requested from Google Fonts by `index.html`; when offline or block
 
 - **ITU-R BS.1770 / EBU R 128 and EBU Tech 3341**: K-weighting filter design, gating and loudness test signals. The K-weighting constants in `src/audio/loudness.js` are the standard design values, which libebur128 (MIT) also uses.
 - **Matchering** (GPL-3.0): the ideas behind reference matching v2 (loudest sections, Mid/Side, smoothed spectral difference). `src/reference/reference-match-v2.js` was written independently and contains no Matchering code.
+- **J. A. Moorer, "About This Reverberation Business" (Computer Music Journal, 1979)** and **J.-M. Jot, frequency-dependent reverberation time (1991-92)**: reverb impulses as exponentially decaying noise whose high band dies away faster than its low band. `buildReverbImpulse` in `src/dsp/cooperative-dsp.js` (D497) implements these published methods; no code taken.
+- **Linkwitz-Riley crossover** and **R. Bristow-Johnson's Audio EQ Cookbook** biquad formulas: the band split inside the reverb impulse builder.
